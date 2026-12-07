@@ -795,6 +795,15 @@ if kundli:
             show_html(html_table(ghatak_table(moon["rasi"]), "rose"))
         with g2:
             show_html(section_header_html("🍀 Favourable Points", "mint", "From the lord of the Rashi and the Lagna"))
+            show_html(
+                '<div style="background:#fff4d6;border-left:6px solid #e0a800;border-radius:8px;'
+                'padding:10px 14px;margin:4px 0 10px;color:#5c4400;font-size:14px;">'
+                "<b>📝 Note:</b> Favourable points (lucky numbers, good years, lucky days, friendly signs, "
+                "good lagna and similar) are not part of classical Parashari astrology. Each astrology app "
+                "uses its own method, so these values vary from app to app. Here they come from the lord of "
+                "the Rashi and the Lagna, their natural friends, and numerology from the date of birth."
+                "</div>"
+            )
             show_html(html_table(favourable_table(moon["rasi"], lagna["rasi"]), "mint"))
             show_html(section_header_html("🔢 Numerology Points", "gold", "From the date of birth"))
             show_html(html_table(numerology_table(chart["local_dt"].date()), "gold"))
