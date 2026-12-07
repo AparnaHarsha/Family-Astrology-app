@@ -359,6 +359,7 @@ def calculate_vedic_chart(
         "varga_table": varga_table,
         "varga_house_table": varga_house_table,
         "bhava_table": bhava_table,
+        "bhava_madhya": bhava_madhya,
         "panchang": panchang,
         "d1_placements": d1_placements,
         "d1_degrees": d1_degrees,

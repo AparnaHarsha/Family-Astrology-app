@@ -27,3 +27,4 @@ def test_app_generates_and_renders_all_tabs():
     assert chart["lagna"]["rasi"] == "Karka"
     assert chart["utc_offset_str"] == "UTC+05:30"  # found automatically, no manual offset
     assert len(at.tabs) >= 14
+    assert any("0950" in m.value for m in at.markdown)  # Om in the banner and Lagna chart

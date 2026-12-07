@@ -93,6 +93,7 @@ def build_south_indian_html(
     show_houses: bool = True,
     graha_flags: dict | None = None,
     theme: str = "cream",
+    om: bool = False,
 ) -> str:
     th = CHART_THEMES.get(theme, CHART_THEMES["cream"])
     cell_style = (
@@ -115,9 +116,16 @@ def build_south_indian_html(
         for cell in row:
             if cell is None:
                 if not center_rendered:
+                    om_html = (
+                        '<div style="font-size:46px;line-height:1;color:#c2410c;'
+                        "text-shadow:0 1px 0 #fff,0 0 12px rgba(234,138,40,0.45);margin-bottom:6px;"
+                        'font-family:serif;">ॐ</div>'
+                        if om
+                        else ""
+                    )
                     tds.append(
                         f'<td colspan="2" rowspan="2" style="{center_style}">'
-                        f'{chart_title}<br><span style="font-size:12px;font-weight:400;">'
+                        f'{om_html}{chart_title}<br><span style="font-size:12px;font-weight:400;">'
                         f'South Indian Grid</span></td>'
                     )
                     center_rendered = True
@@ -171,7 +179,9 @@ def build_south_indian_html(
         rows_html.append(f"<tr>{''.join(tds)}</tr>")
 
     return (
-        '<table style="width:100%;max-width:520px;border-collapse:collapse;margin:8px auto;">'
+        '<div style="max-width:520px;margin:10px auto;border-radius:14px;overflow:hidden;'
+        f"border:2px solid {th['border']};box-shadow:0 6px 18px rgba(123,30,58,0.14);\">"
+        '<table style="width:100%;border-collapse:collapse;">'
         f"{''.join(rows_html)}"
-        "</table>"
+        "</table></div>"
     )

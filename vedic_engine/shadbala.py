@@ -443,3 +443,96 @@ def ishta_kashta_table(sb) -> pd.DataFrame:
             for p in PLANETS
         ]
     )
+
+
+# --------------------------------------------------------------------------- Bhava bala (house strength)
+
+_NARA = {2, 5, 6, 10}  # Mithuna, Kanya, Tula, Kumbha (+ first half of Dhanu)
+_JALA = {3, 11}  # Karka, Meena (+ second half of Makara)
+_CHATUSH = {0, 1, 4}  # Mesha, Vrishabha, Simha (+ second half of Dhanu, first half of Makara)
+# Vrischika (7) is Keeta
+
+
+def _sign_class(lon: float) -> str:
+    s = int(_norm(lon) // 30.0)
+    first_half = (_norm(lon) % 30.0) < 15.0
+    if s == 8:
+        return "Nara" if first_half else "Chatushpada"
+    if s == 9:
+        return "Chatushpada" if first_half else "Jalachara"
+    if s in _NARA:
+        return "Nara"
+    if s in _JALA:
+        return "Jalachara"
+    if s in _CHATUSH:
+        return "Chatushpada"
+    return "Keeta"
+
+
+# House (index from 0) where each kind of sign is strongest
+_CLASS_STRONG_HOUSE = {"Nara": 0, "Jalachara": 3, "Keeta": 6, "Chatushpada": 9}
+
+
+def compute_bhava_bala(chart: dict, shadbala: dict, bhava_madhya=None):
+    """
+    Bhava bala (Raman): Bhavadhipati bala (Shadbala of the house lord)
+    + Bhava Dig bala (from the kind of sign on the house mid-point)
+    + Bhava Drishti bala (aspects on the mid-point: Jupiter and Mercury in full,
+      other benefics +1/4, malefics -1/4).
+    """
+    grahas = chart["grahas"]
+    lons = {p: float(grahas[p]["lon"]) for p in PLANETS}
+    sun_lon, moon_lon = lons[SUN], lons[MOON]
+    if not bhava_madhya:
+        asc = float(chart["lagna"]["lon"])
+        bhava_madhya = [_norm(asc + 30.0 * i) for i in range(12)]
+
+    rows = []
+    for i, bm in enumerate(bhava_madhya):
+        lord = RASI_LORDS[RASIS[int(_norm(bm) // 30.0)]]
+        adhipati = shadbala["planets"][lord]["total"]
+        kind = _sign_class(bm)
+        strong_point = bhava_madhya[_CLASS_STRONG_HOUSE[kind]]
+        dig = (180.0 - _arc(bm, strong_point)) / 3.0
+        drishti = 0.0
+        for p in PLANETS:
+            angle = bm - lons[p]
+            value = _drishti(angle) + _special_drishti(p, angle)
+            factor = 1.0 if p in (JUPITER, MERCURY) else 0.25
+            drishti += (value if _is_benefic(p, sun_lon, moon_lon) else -value) * factor
+        total = adhipati + dig + drishti
+        rows.append(
+            {
+                "house": i + 1,
+                "sign": RASIS[int(_norm(bm) // 30.0)],
+                "lord": SHORT[lord],
+                "kind": kind,
+                "adhipati": adhipati,
+                "dig": dig,
+                "drishti": drishti,
+                "total": total,
+            }
+        )
+    for rank, r in enumerate(sorted(rows, key=lambda r: r["total"], reverse=True), start=1):
+        r["rank"] = rank
+    return rows
+
+
+def bhava_bala_table(rows) -> pd.DataFrame:
+    return pd.DataFrame(
+        [
+            {
+                "House": r["house"],
+                "Sign (mid-point)": r["sign"],
+                "Lord": r["lord"],
+                "Sign kind": r["kind"],
+                "Bhavadhipati": _r(r["adhipati"]),
+                "Dig": _r(r["dig"]),
+                "Drishti": _r(r["drishti"]),
+                "Total (virupas)": _r(r["total"]),
+                "Rupas": _r(r["total"] / 60.0),
+                "Rank": r["rank"],
+            }
+            for r in rows
+        ]
+    )

@@ -20,6 +20,7 @@ if getattr(sys, "_vedic_engine_stamp", None) != _engine_stamp:
         del sys.modules[_mod]
     sys._vedic_engine_stamp = _engine_stamp
 
+from vedic_engine.app_style import APP_CSS, HERO_HTML
 from vedic_engine.constants import AYANAMSA_OPTIONS, NODE_MODE_OPTIONS
 from vedic_engine.ephemeris import calculate_vedic_chart, format_dms
 from vedic_engine.location import format_coordinate, lookup_location_details, parse_coordinate, timezone_for
@@ -42,6 +43,7 @@ from vedic_engine.html_tables import (
     key_value_table,
     section_header_html,
     status_cards_html,
+    strength_bars_html,
 )
 from vedic_engine.ashtakavarga import (
     PLANETS as AV_PLANETS,
@@ -55,7 +57,15 @@ from vedic_engine.ashtakavarga import (
 from vedic_engine.jaimini import compute_karakamsha, karaka_table
 from vedic_engine.friendship import friendship_tables
 from vedic_engine.kp import kp_table
-from vedic_engine.shadbala import compute_shadbala, detail_table, ishta_kashta_table, summary_table
+from vedic_engine.shadbala import (
+    SHORT as SB_SHORT,
+    bhava_bala_table,
+    compute_bhava_bala,
+    compute_shadbala,
+    detail_table,
+    ishta_kashta_table,
+    summary_table,
+)
 from vedic_engine.ghatak import favourable_table, ghatak_table, numerology_table
 from vedic_engine.transit import calculate_transits
 from vedic_engine.vargas import SHODASHAVARGA, VARGA_SIGNIFICATION
@@ -181,8 +191,8 @@ def kundli_file_bytes(kundli: dict) -> bytes:
     return json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
 
 
-st.title("🕉️ Family Vedic Astrology Engine")
-st.caption("South Indian Kundli • Sidereal Lahiri Ayanamsa • Modular Vedic Engine")
+st.markdown(APP_CSS, unsafe_allow_html=True)
+st.markdown(HERO_HTML, unsafe_allow_html=True)
 
 with st.expander("📂 Load a saved kundli file"):
     uploaded = st.file_uploader(
@@ -365,7 +375,7 @@ if submitted:
         st.stop()
 
 
-def render_chart(lagna_rasi, placements, title, degrees=None, flags=None, theme="cream"):
+def render_chart(lagna_rasi, placements, title, degrees=None, flags=None, theme="cream", om=False):
     st.markdown(
         build_south_indian_html(
             lagna_rasi=lagna_rasi,
@@ -374,6 +384,7 @@ def render_chart(lagna_rasi, placements, title, degrees=None, flags=None, theme=
             graha_degrees=degrees,
             graha_flags=flags,
             theme=theme,
+            om=om,
         ),
         unsafe_allow_html=True,
     )
@@ -451,7 +462,7 @@ if kundli:
     with tab_charts:
         c1, c2 = st.columns(2)
         with c1:
-            render_chart(lagna["rasi"], chart["d1_placements"], "Rashi (D-1)", chart["d1_degrees"], flags, "cream")
+            render_chart(lagna["rasi"], chart["d1_placements"], "Rashi (D-1)", chart["d1_degrees"], flags, "cream", om=True)
             show_html(build_status_legend_html())
             show_html(build_degree_grid_html(lagna, chart["grahas"], chart["outer_planets"], flags))
         with c2:
@@ -781,6 +792,35 @@ if kundli:
             show_html(html_table(detail_table(sb, "kala"), "sky"))
         show_html(section_header_html("⚖️ Ishta & Kashta Phala", "mint"))
         show_html(html_table(ishta_kashta_table(sb), "mint"))
+        b1, b2 = st.columns(2)
+        with b1:
+            show_html(
+                strength_bars_html(
+                    [
+                        (SB_SHORT[p], r["rupas"], r["rank"])
+                        for p, r in sb["planets"].items()
+                    ],
+                    "peach",
+                    "Shadbala — strength in rupas",
+                    " R",
+                )
+            )
+        bhava_rows = compute_bhava_bala(chart, sb, chart.get("bhava_madhya"))
+        with b2:
+            show_html(
+                strength_bars_html(
+                    [(f"House {r['house']}", r["total"] / 60.0, r["rank"]) for r in bhava_rows],
+                    "teal",
+                    "Bhav Bala — house strength in rupas",
+                    " R",
+                )
+            )
+        show_html(
+            section_header_html(
+                "🏠 Bhav Bala — House Strength", "teal", "Bhavadhipati + Dig + Drishti, from the Sripati mid-points"
+            )
+        )
+        show_html(html_table(bhava_bala_table(bhava_rows), "teal"))
         st.caption(
             f"Birth was in the {'day' if ctx['is_day'] else 'night'}. "
             f"Lords used — Year (Abda): {ctx['abda_lord']}, Month (Masa): {ctx['masa_lord']}, "
@@ -788,6 +828,8 @@ if kundli:
             "Method: BPHS as explained in B.V. Raman's Graha and Bhava Balas. Yuddha bala (planetary war) "
             "is not applied. Small differences from other software are normal because methods for "
             "Cheshta bala and the year/month lords vary."
+            " Bhav Bala follows Raman: house lord's Shadbala + directional strength of the sign kind + "
+            "aspects on the house mid-point."
         )
 
     with tab_ghatak:

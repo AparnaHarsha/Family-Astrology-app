@@ -163,3 +163,21 @@ def test_india_war_time_zone():
     peace = calculate_vedic_chart(birth_date=datetime.date(1950, 6, 1), **kw)
     assert war["utc_offset_str"] == "UTC+06:30"
     assert peace["utc_offset_str"] == "UTC+05:30"
+
+
+def test_bhava_bala(chart):
+    from vedic_engine.shadbala import compute_bhava_bala
+
+    sb = compute_shadbala(chart, LAT, LON)
+    rows = compute_bhava_bala(chart, sb, chart["bhava_madhya"])
+    assert len(rows) == 12
+    assert sorted(r["rank"] for r in rows) == list(range(1, 13))
+    assert all(0 <= r["dig"] <= 60 for r in rows)
+
+
+def test_om_on_lagna_chart(chart):
+    from vedic_engine.south_indian_chart import build_south_indian_html
+
+    html = build_south_indian_html(chart["lagna"]["rasi"], chart["d1_placements"], om=True)
+    assert "ॐ" in html
+    assert "ॐ" not in build_south_indian_html(chart["lagna"]["rasi"], chart["d1_placements"])

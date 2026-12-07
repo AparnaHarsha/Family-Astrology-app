@@ -110,3 +110,28 @@ def status_cards_html(lists: dict) -> str:
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;'
         f'font-family:sans-serif;margin:6px 0 14px;">{"".join(cards)}</div>'
     )
+
+
+def strength_bars_html(items, theme: str = "peach", title: str = "", unit: str = "") -> str:
+    """Horizontal strength bars. items: list of (label, value, rank). Longest bar = highest value."""
+    t = THEMES[theme]
+    vmax = max((v for _, v, _ in items), default=1) or 1
+    rows = []
+    for label, value, rank in items:
+        pct = max(4.0, 100.0 * max(value, 0.0) / vmax)
+        rows.append(
+            '<div style="display:flex;align-items:center;margin:5px 0;">'
+            f'<div style="width:72px;font-weight:700;color:{t["accent"]};font-size:13px;">{_esc(label)}</div>'
+            f'<div style="flex:1;background:{t["stripe"]};border-radius:999px;height:22px;position:relative;">'
+            f'<div style="width:{pct:.1f}%;height:100%;border-radius:999px;'
+            f'background:linear-gradient(90deg,{t["line"]},{t["header"]});"></div>'
+            f'<span style="position:absolute;right:10px;top:2px;font-size:12px;color:#3a2e22;font-weight:600;">'
+            f"{value:.2f}{_esc(unit)} · Rank {rank}</span></div></div>"
+        )
+    head = (
+        f'<div style="font-weight:700;color:{t["accent"]};margin-bottom:6px;">{_esc(title)}</div>' if title else ""
+    )
+    return (
+        f'<div style="border:1px solid {t["line"]};border-radius:12px;padding:12px 14px;margin:6px 0 16px;'
+        f'background:{t["bg"]};font-family:sans-serif;">{head}{"".join(rows)}</div>'
+    )

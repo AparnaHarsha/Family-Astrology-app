@@ -21,6 +21,7 @@ Modular Streamlit + Swiss Ephemeris (`pysweph`) South Indian horoscope applicati
   - `panchang.py`: Janma Panchang (Tithi, Vara, Nakshatra, Yoga, Karana, sunrise/sunset)
   - `html_tables.py`: Colour themes and themed HTML tables, headers and cards
   - `swe_lock.py`: One lock around Swiss Ephemeris so concurrent sessions do not mix ayanamsa settings
+  - `app_style.py`: App-wide colours (maroon, saffron, gold, ivory), hero banner and CSS
   - `ashtakavarga.py`: Bhinnashtakavarga, Sarvashtakavarga and Prastharashtakavarga (BPHS bindu tables)
   - `jaimini.py`: Chara Karakas, Karakamsha and Swamsha charts
   - `friendship.py`: Natural, temporal and five-fold combined planetary friendship
