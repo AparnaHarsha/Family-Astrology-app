@@ -2,7 +2,9 @@
 
 import calendar
 import datetime
+import json
 import pathlib
+import re
 import sys
 
 import pandas as pd
@@ -82,8 +84,86 @@ def shift_years(delta: int):
     )
 
 
+KUNDLI_FILE_APP = "family-vedic-astrology"
+KUNDLI_FILE_VERSION = 1
+
+
+def build_kundli(inp: dict) -> dict:
+    """Compute a kundli from saved/entered inputs (also used when loading a kundli file)."""
+    birth_date = datetime.date.fromisoformat(inp["birth_date"])
+    birth_time = datetime.time.fromisoformat(inp["birth_time"])
+    if inp.get("ayanamsa") not in AYANAMSA_OPTIONS:
+        inp["ayanamsa"] = next(iter(AYANAMSA_OPTIONS))
+    if inp.get("node_mode") not in NODE_MODE_OPTIONS:
+        inp["node_mode"] = next(iter(NODE_MODE_OPTIONS))
+    lat_val, lon_val = float(inp["lat"]), float(inp["lon"])
+    use_manual_tz = bool(inp.get("use_manual_tz"))
+
+    chart = calculate_vedic_chart(
+        birth_date=birth_date,
+        birth_time=birth_time,
+        lat=lat_val,
+        lon=lon_val,
+        tz_name=inp.get("tz_name") or "UTC",
+        ayanamsa_mode=AYANAMSA_OPTIONS[inp["ayanamsa"]],
+        node_mode=NODE_MODE_OPTIONS[inp["node_mode"]],
+        utc_offset_hours=float(inp["utc_offset_hours"]) if use_manual_tz else None,
+    )
+    tz_display = (
+        f"Manual ({chart['utc_offset_str']})"
+        if use_manual_tz
+        else f"{inp.get('tz_name') or 'UTC'} ({chart['utc_offset_str']})"
+    )
+    source = inp.get("coords_source", "manual")
+    source_note = " [manual]" if source == "manual" else " [from map lookup — may differ from AstroSage]"
+    return {
+        "chart": chart,
+        "display_name": inp.get("name") or "Family Member",
+        "caption": (
+            f"DOB: {birth_date.isoformat()} • Time: {birth_time.strftime('%H:%M:%S')} "
+            f"({birth_time.strftime('%I:%M:%S %p')}) • {inp.get('address', '')} • "
+            f"Lat/Lon {format_coordinate(lat_val, True)}, {format_coordinate(lon_val, False)} "
+            f"({lat_val:.4f}, {lon_val:.4f}){source_note} • TZ: {tz_display} • "
+            f"UTC: {chart['utc_dt'].strftime('%Y-%m-%d %H:%M:%S')} • "
+            f"Ayanamsa: {format_dms(chart['ayanamsa_deg'])}"
+        ),
+        "ayanamsa_mode": AYANAMSA_OPTIONS[inp["ayanamsa"]],
+        "node_mode": NODE_MODE_OPTIONS[inp["node_mode"]],
+        "inputs": inp,
+    }
+
+
+def kundli_file_bytes(kundli: dict) -> bytes:
+    chart = kundli["chart"]
+    snapshot = {"Lagna (Ascendant)": f"{chart['lagna']['rasi']} {format_dms(chart['lagna']['deg'])}"}
+    snapshot.update({k: f"{g['rasi']} {format_dms(g['deg'])}" for k, g in chart["grahas"].items()})
+    payload = {
+        "app": KUNDLI_FILE_APP,
+        "version": KUNDLI_FILE_VERSION,
+        "saved_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "inputs": kundli["inputs"],
+        "positions_snapshot": snapshot,
+    }
+    return json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
+
+
 st.title("🕉️ Family Vedic Astrology Engine")
 st.caption("South Indian Kundli • Sidereal Lahiri Ayanamsa • Modular Vedic Engine")
+
+with st.expander("📂 Load a saved kundli file"):
+    uploaded = st.file_uploader(
+        "Choose a kundli file you downloaded earlier (.json)",
+        key="kundli_upload",
+    )
+    if uploaded is not None and st.button("Load this kundli", type="primary"):
+        try:
+            data = json.loads(uploaded.getvalue().decode("utf-8"))
+            if not isinstance(data, dict) or data.get("app") != KUNDLI_FILE_APP:
+                raise ValueError("this is not a kundli file from this app")
+            st.session_state.kundli = build_kundli(dict(data["inputs"]))
+            st.success(f"Loaded kundli for {st.session_state.kundli['display_name']}.")
+        except Exception as exc:
+            st.error(f"Could not load this file: {exc}")
 
 st.markdown("**Quick Year Jump**")
 j1, j2, j3, j4 = st.columns(4)
@@ -225,37 +305,24 @@ if submitted:
             st.error("Could not determine a timezone for those coordinates.")
             st.stop()
 
-        chart = calculate_vedic_chart(
-            birth_date=birth_date,
-            birth_time=birth_time,
-            lat=lat_val,
-            lon=lon_val,
-            tz_name=tz_name,
-            ayanamsa_mode=AYANAMSA_OPTIONS[ayanamsa_label],
-            node_mode=NODE_MODE_OPTIONS[node_label],
-            utc_offset_hours=float(manual_utc_offset) if use_manual_tz else None,
-        )
-
-        tz_display = (
-            f"Manual ({chart['utc_offset_str']})" if use_manual_tz else f"{tz_name} ({chart['utc_offset_str']})"
-        )
         # Keep the result so widgets below (varga picker, transit date) can rerun without losing it.
-        st.session_state.kundli = {
-            "chart": chart,
-            "display_name": display_name,
-            "caption": (
-                f"DOB: {birth_date.isoformat()} • Time: {birth_time.strftime('%H:%M:%S')} "
-                f"({birth_time.strftime('%I:%M:%S %p')}) • {loc_address} • "
-                f"Lat/Lon {format_coordinate(lat_val, True)}, {format_coordinate(lon_val, False)} "
-                f"({lat_val:.4f}, {lon_val:.4f})"
-                f"{' [manual]' if use_manual_coords else ' [from map lookup — may differ from AstroSage]'}"
-                f" • TZ: {tz_display} • "
-                f"UTC: {chart['utc_dt'].strftime('%Y-%m-%d %H:%M:%S')} • "
-                f"Ayanamsa: {format_dms(chart['ayanamsa_deg'])}"
-            ),
-            "ayanamsa_mode": AYANAMSA_OPTIONS[ayanamsa_label],
-            "node_mode": NODE_MODE_OPTIONS[node_label],
-        }
+        st.session_state.kundli = build_kundli(
+            {
+                "name": display_name,
+                "birth_date": birth_date.isoformat(),
+                "birth_time": birth_time.strftime("%H:%M:%S"),
+                "city_query": birth_city.strip(),
+                "address": loc_address,
+                "lat": lat_val,
+                "lon": lon_val,
+                "coords_source": "manual" if use_manual_coords else "map lookup",
+                "tz_name": tz_name,
+                "use_manual_tz": bool(use_manual_tz),
+                "utc_offset_hours": float(manual_utc_offset),
+                "ayanamsa": ayanamsa_label,
+                "node_mode": node_label,
+            }
+        )
     except Exception as exc:
         st.error(f"An error occurred while generating the horoscope: {exc}")
         st.stop()
@@ -289,6 +356,14 @@ if kundli:
     st.divider()
     st.subheader(f"🔮 South Indian Horoscope — {kundli['display_name']}")
     st.caption(kundli["caption"])
+
+    _safe_name = re.sub(r"[^A-Za-z0-9]+", "_", kundli["display_name"]).strip("_") or "kundli"
+    st.download_button(
+        "💾 Download kundli file (load it back later)",
+        data=kundli_file_bytes(kundli),
+        file_name=f"kundli_{_safe_name}_{kundli['inputs']['birth_date']}.json",
+        mime="application/json",
+    )
 
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("🌅 Lagna", lagna["rasi"], format_dms(lagna["deg"]))
