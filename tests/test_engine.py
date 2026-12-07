@@ -181,3 +181,10 @@ def test_om_on_lagna_chart(chart):
     html = build_south_indian_html(chart["lagna"]["rasi"], chart["d1_placements"], om=True)
     assert "ॐ" in html
     assert "ॐ" not in build_south_indian_html(chart["lagna"]["rasi"], chart["d1_placements"])
+
+
+def test_banner_has_real_om():
+    from vedic_engine.app_style import APP_CSS, HERO_HTML
+
+    assert "ॐ" in APP_CSS and "ॐ" in HERO_HTML
+    assert "\x00" not in APP_CSS  # no stray null character (showed as "?950")

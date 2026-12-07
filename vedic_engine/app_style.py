@@ -17,7 +17,7 @@ APP_CSS = """
   box-shadow: 0 10px 28px rgba(91,18,48,0.28); position: relative; overflow: hidden;
 }
 .fva-hero:after {
-  content: "\0950"; position: absolute; right: 22px; top: -18px; font-size: 150px;
+  content: "ॐ"; position: absolute; right: 22px; top: -18px; font-size: 150px;
   color: rgba(255,214,140,0.16); font-family: serif;
 }
 .fva-hero .om { font-size: 44px; color: #FFD27A; font-family: serif; line-height: 1;
