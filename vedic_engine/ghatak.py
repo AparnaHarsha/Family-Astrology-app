@@ -6,20 +6,21 @@ from .constants import RASIS, RASI_LORDS
 from .friendship import natural_score
 
 # Traditional Ghataka Chakra, keyed by the Moon sign (Janma Rashi).
-# (month, tithi, day, nakshatra, yoga, karana, prahar, lagna same sex, lagna opposite sex)
+# (month, tithi, day, nakshatra, yoga, karana, prahar, bad lagna, bad rasi (Ghataka Chandra))
+# Yoga and Bad Rasi follow the values AstroSage shows (checked for Karka and Makara).
 GHATAKA = {
-    "Mesha": ("Kartika", "Nanda (1, 6, 11)", "Sunday", "Magha", "Vishkumbha", "Bava", 1, "Mesha", "Tula"),
-    "Vrishabha": ("Margashirsha", "Purna (5, 10, 15)", "Saturday", "Hasta", "Shula", "Shakuni", 4, "Vrishabha", "Vrischika"),
-    "Mithuna": ("Ashadha", "Bhadra (2, 7, 12)", "Monday", "Swati", "Parigha", "Kaulava", 3, "Karka", "Makara"),
-    "Karka": ("Pausha", "Bhadra (2, 7, 12)", "Wednesday", "Anuradha", "Vyaghata", "Naga", 1, "Tula", "Mesha"),
-    "Simha": ("Jyeshtha", "Jaya (3, 8, 13)", "Saturday", "Mula", "Dhriti", "Bava", 1, "Makara", "Karka"),
-    "Kanya": ("Bhadrapada", "Purna (5, 10, 15)", "Saturday", "Shravana", "Shula", "Kaulava", 1, "Meena", "Kanya"),
-    "Tula": ("Magha", "Rikta (4, 9, 14)", "Thursday", "Shatabhisha", "Shukla", "Taitila", 4, "Kanya", "Meena"),
-    "Vrischika": ("Ashwin", "Nanda (1, 6, 11)", "Friday", "Revati", "Vyatipata", "Gara", 1, "Vrischika", "Vrishabha"),
-    "Dhanu": ("Shravana", "Jaya (3, 8, 13)", "Friday", "Bharani", "Vajra", "Taitila", 1, "Dhanu", "Mithuna"),
+    "Mesha": ("Kartika", "Nanda (1, 6, 11)", "Sunday", "Magha", "Shula", "Bava", 1, "Mesha", "Mesha"),
+    "Vrishabha": ("Margashirsha", "Purna (5, 10, 15)", "Saturday", "Hasta", "Parigha", "Shakuni", 4, "Vrishabha", "Kanya"),
+    "Mithuna": ("Ashadha", "Bhadra (2, 7, 12)", "Monday", "Swati", "Vyaghata", "Kaulava", 3, "Karka", "Kumbha"),
+    "Karka": ("Pausha", "Bhadra (2, 7, 12)", "Wednesday", "Anuradha", "Dhriti", "Naga", 1, "Tula", "Simha"),
+    "Simha": ("Jyeshtha", "Jaya (3, 8, 13)", "Saturday", "Mula", "Shula", "Bava", 1, "Makara", "Makara"),
+    "Kanya": ("Bhadrapada", "Purna (5, 10, 15)", "Saturday", "Shravana", "Shukla", "Kaulava", 1, "Meena", "Mithuna"),
+    "Tula": ("Magha", "Rikta (4, 9, 14)", "Thursday", "Shatabhisha", "Vyatipata", "Taitila", 4, "Kanya", "Dhanu"),
+    "Vrischika": ("Ashwin", "Nanda (1, 6, 11)", "Friday", "Revati", "Vajra", "Gara", 1, "Vrischika", "Vrishabha"),
+    "Dhanu": ("Shravana", "Jaya (3, 8, 13)", "Friday", "Bharani", "Vaidhriti", "Taitila", 1, "Dhanu", "Meena"),
     "Makara": ("Vaishakha", "Rikta (4, 9, 14)", "Tuesday", "Rohini", "Ganda", "Shakuni", 4, "Kumbha", "Simha"),
-    "Kumbha": ("Chaitra", "Jaya (3, 8, 13)", "Thursday", "Ardra", "Ganda", "Kimstughna", 3, "Mithuna", "Dhanu"),
-    "Meena": ("Phalguna", "Purna (5, 10, 15)", "Friday", "Ashlesha", "Vajra", "Chatushpada", 4, "Kumbha", "Simha"),
+    "Kumbha": ("Chaitra", "Jaya (3, 8, 13)", "Thursday", "Ardra", "Vajra", "Kimstughna", 3, "Mithuna", "Dhanu"),
+    "Meena": ("Phalguna", "Purna (5, 10, 15)", "Friday", "Ashlesha", "Vishkumbha", "Chatushpada", 4, "Kumbha", "Kumbha"),
 }
 
 
