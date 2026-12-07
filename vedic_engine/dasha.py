@@ -102,8 +102,8 @@ def running_path(periods, when):
     return path
 
 
-def span_text(years: float) -> str:
-    """Duration as years, months and days, e.g. '2y 4m 12d'."""
+def span_parts(years: float):
+    """Duration split into whole (years, months, days)."""
     days = years * YEAR_DAYS
     y = int(days // YEAR_DAYS)
     rem = days - y * YEAR_DAYS
@@ -114,7 +114,13 @@ def span_text(years: float) -> str:
         m, d = m + 1, 0
     if m >= 12:
         y, m = y + 1, 0
-    return f"{y}y {m}m {d}d"
+    return y, m, d
+
+
+def span_text(years: float) -> str:
+    """Duration as text, e.g. '2 Years 4 Months 12 Days'."""
+    y, m, d = span_parts(years)
+    return f"{y} Years {m} Months {d} Days"
 
 
 def fmt_date(dt) -> str:
@@ -125,6 +131,7 @@ def periods_rows(periods, birth_dt, now, label: str):
     """Table rows for one level of periods."""
     rows = []
     for p in periods:
+        y, m, d = span_parts(p["years"])
         notes = []
         if p["end"] <= birth_dt:
             notes.append("Before birth")
@@ -141,7 +148,9 @@ def periods_rows(periods, birth_dt, now, label: str):
                 label: p["lord"],
                 "Start": fmt_date(p["start"]),
                 "End": fmt_date(p["end"]),
-                "Duration": span_text(p["years"]),
+                "Years": y,
+                "Months": m,
+                "Days": d,
                 "Status": status,
             }
         )

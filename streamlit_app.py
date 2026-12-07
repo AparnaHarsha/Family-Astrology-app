@@ -28,7 +28,14 @@ from vedic_engine.south_indian_chart import (
     build_south_indian_html,
     build_status_legend_html,
 )
-from vedic_engine.dasha import compute_vimshottari_periods, fmt_date, periods_rows, running_path
+from vedic_engine.dasha import (
+    YEAR_DAYS,
+    compute_vimshottari_periods,
+    fmt_date,
+    periods_rows,
+    running_path,
+    span_text,
+)
 from vedic_engine.html_tables import (
     CHART_THEME_CYCLE,
     html_table,
@@ -544,13 +551,15 @@ if kundli:
 
     with tab_dasha:
         show_html(section_header_html("⏳ Vimshottari Dasha", "teal"))
-        st.info(
-            f"Birth Mahadasha Lord: **{chart['dasha']['birth_lord']}** "
-            f"(~{chart['dasha']['remaining_pct']}% of current Nakshatra remaining at birth)"
-        )
         birth_dt = chart["local_dt"]
         now = datetime.datetime.now(birth_dt.tzinfo)
         periods = compute_vimshottari_periods(moon["lon"], birth_dt)
+        balance = next((p for p in periods if p["start"] <= birth_dt < p["end"]), periods[0])
+        bal_years = (balance["end"] - birth_dt).total_seconds() / 86400.0 / YEAR_DAYS
+        st.info(
+            f"Janma Nakshatra **{moon['nakshatra']}** → birth Mahadasha **{balance['lord']}**. "
+            f"Balance at birth: **{span_text(bal_years)}**"
+        )
         current = running_path(periods, now)
         if current:
             chain = " › ".join(
@@ -558,56 +567,45 @@ if kundli:
             )
             st.success(f"**Running now:** {chain} (until {fmt_date(current[-1]['end'])})")
 
-        show_html(html_table(pd.DataFrame(periods_rows(periods, birth_dt, now, "Mahadasha")), "teal", "Mahadasha"))
-
-        show_html(
-            section_header_html(
-                "🔹 Antardasha (sub periods)", "mint", "Open a Mahadasha to see its 9 Antardashas"
-            )
-        )
-        current_md = current[0] if current else None
-        for md in periods:
-            if md["end"] <= birth_dt:
-                continue
-            label = f"{md['lord']} Mahadasha — {fmt_date(md['start'])} to {fmt_date(md['end'])}"
-            with st.expander(label, expanded=md is current_md):
-                show_html(
-                    html_table(pd.DataFrame(periods_rows(md["subs"], birth_dt, now, "Antardasha")), "mint")
-                )
-
-        show_html(
-            section_header_html(
-                "🔸 Pratyantar Dasha", "peach", "Pick a Mahadasha and Antardasha to see its 9 Pratyantar dashas"
-            )
-        )
-        live_mds = [md for md in periods if md["end"] > birth_dt]
-        md_index = live_mds.index(current_md) if current_md in live_mds else 0
-        pc1, pc2 = st.columns(2)
-        md_pick = pc1.selectbox(
-            "Mahadasha",
-            range(len(live_mds)),
-            index=md_index,
-            format_func=lambda i: f"{live_mds[i]['lord']} ({fmt_date(live_mds[i]['start'])} – {fmt_date(live_mds[i]['end'])})",
-            key="pd_md_pick",
-        )
-        ads = live_mds[md_pick]["subs"]
-        current_ad = current[1] if len(current) > 1 else None
-        ad_index = ads.index(current_ad) if current_ad in ads else 0
-        ad_pick = pc2.selectbox(
-            "Antardasha",
-            range(len(ads)),
-            index=ad_index,
-            format_func=lambda i: f"{ads[i]['lord']} ({fmt_date(ads[i]['start'])} – {fmt_date(ads[i]['end'])})",
-            key=f"pd_ad_pick_{md_pick}",
-        )
-        ad = ads[ad_pick]
         show_html(
             html_table(
-                pd.DataFrame(periods_rows(ad["subs"], birth_dt, now, "Pratyantar")),
-                "peach",
-                f"{live_mds[md_pick]['lord']} Mahadasha › {ad['lord']} Antardasha",
+                pd.DataFrame(periods_rows(periods, birth_dt, now, "Mahadasha")), "teal", "All 9 Mahadashas"
             )
         )
+
+        show_html(
+            section_header_html(
+                "🔹 Antardasha & Pratyantar Dasha",
+                "mint",
+                "Click a Mahadasha below to see all its Antardashas and Pratyantar dashas",
+            )
+        )
+        md_tabs = st.tabs([f"{md['lord']} MD" for md in periods])
+        for md_tab, md in zip(md_tabs, periods):
+            with md_tab:
+                st.markdown(
+                    f"**{md['lord']} Mahadasha:** {fmt_date(md['start'])} to {fmt_date(md['end'])} "
+                    f"({span_text(md['years'])})"
+                )
+                show_html(
+                    html_table(
+                        pd.DataFrame(periods_rows(md["subs"], birth_dt, now, "Antardasha")),
+                        "mint",
+                        f"Antardashas in {md['lord']} Mahadasha",
+                    )
+                )
+                for i in range(0, len(md["subs"]), 2):
+                    cols = st.columns(2)
+                    for col, ad in zip(cols, md["subs"][i : i + 2]):
+                        with col:
+                            show_html(
+                                html_table(
+                                    pd.DataFrame(periods_rows(ad["subs"], birth_dt, now, "Pratyantar")),
+                                    "peach",
+                                    f"Pratyantar: {md['lord']} › {ad['lord']} "
+                                    f"({fmt_date(ad['start'])} – {fmt_date(ad['end'])})",
+                                )
+                            )
         st.caption(
             "Vimshottari dasha from the Moon's Nakshatra at birth. A dasha year is taken as 365.2425 days. "
             "Each Antardasha = Mahadasha years × Antardasha lord years ÷ 120; "
