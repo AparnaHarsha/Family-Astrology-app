@@ -4,6 +4,7 @@ import calendar
 import datetime
 import streamlit as st
 
+from vedic_engine.constants import AYANAMSA_OPTIONS, NODE_MODE_OPTIONS
 from vedic_engine.ephemeris import calculate_vedic_chart, format_dms
 from vedic_engine.location import lookup_location_details
 from vedic_engine.south_indian_chart import build_south_indian_html
@@ -100,44 +101,117 @@ with st.form("birth_details_form"):
         )
 
     birth_date = build_safe_date(year_val, month_val, day_val)
-    birth_time = st.time_input("Exact Time of Birth", value=datetime.time(12, 0))
+    t_col1, t_col2 = st.columns([2, 1])
+    with t_col1:
+        birth_time_hm = st.time_input(
+            "Exact Time of Birth (24h HH:MM)",
+            value=datetime.time(12, 0),
+            step=datetime.timedelta(minutes=1),
+        )
+    with t_col2:
+        birth_second = st.number_input(
+            "Seconds",
+            min_value=0,
+            max_value=59,
+            value=0,
+            step=1,
+        )
+    birth_time = datetime.time(birth_time_hm.hour, birth_time_hm.minute, int(birth_second))
+
     birth_city = st.text_input(
         "City & Country of Birth",
         placeholder="e.g., Bengaluru, India",
     )
+
+    with st.expander("⚙️ AstroSage / Calculation Settings"):
+        s_col1, s_col2 = st.columns(2)
+        with s_col1:
+            ayanamsa_label = st.selectbox(
+                "Ayanamsa",
+                options=list(AYANAMSA_OPTIONS.keys()),
+                index=0,
+            )
+        with s_col2:
+            node_label = st.selectbox(
+                "Rahu / Ketu Node Mode",
+                options=list(NODE_MODE_OPTIONS.keys()),
+                index=0,
+            )
+
+        o_col1, o_col2 = st.columns(2)
+        with o_col1:
+            use_manual_tz = st.checkbox(
+                "Override UTC Offset manually (e.g., for pre-1947 IST / DST)",
+                value=False,
+            )
+            manual_utc_offset = st.number_input(
+                "UTC Offset (hours, e.g., 5.5 for IST +05:30)",
+                min_value=-12.0,
+                max_value=14.0,
+                value=5.5,
+                step=0.25,
+            )
+        with o_col2:
+            use_manual_coords = st.checkbox(
+                "Override Latitude / Longitude manually",
+                value=False,
+            )
+            c_lat, c_lon = st.columns(2)
+            with c_lat:
+                manual_lat = st.number_input("Latitude", value=12.9716, format="%.4f")
+            with c_lon:
+                manual_lon = st.number_input("Longitude", value=77.5946, format="%.4f")
+
     submitted = st.form_submit_button("Generate South Indian Horoscope", use_container_width=True)
 
 if submitted:
-    if not birth_city.strip():
+    if not birth_city.strip() and not (use_manual_coords and use_manual_tz):
         st.warning("Please enter a city and country of birth.")
         st.stop()
 
     display_name = name.strip() or "Family Member"
 
     try:
-        loc = cached_location(birth_city)
-        if not loc:
-            st.error("City not found. Please check the spelling and try again.")
-            st.stop()
+        if birth_city.strip():
+            loc = cached_location(birth_city)
+            if not loc:
+                st.error("City not found. Please check the spelling and try again.")
+                st.stop()
+            lat_val = float(manual_lat) if use_manual_coords else loc["lat"]
+            lon_val = float(manual_lon) if use_manual_coords else loc["lon"]
+            tz_name = loc["timezone"] or "UTC"
+            loc_address = loc["address"]
+        else:
+            lat_val = float(manual_lat)
+            lon_val = float(manual_lon)
+            tz_name = "UTC"
+            loc_address = "Custom Coordinates"
 
-        if not loc["timezone"]:
+        if not use_manual_tz and not (birth_city.strip() and loc.get("timezone")):
             st.error("Could not determine a timezone for those coordinates.")
             st.stop()
 
         chart = calculate_vedic_chart(
             birth_date=birth_date,
             birth_time=birth_time,
-            lat=loc["lat"],
-            lon=loc["lon"],
-            tz_name=loc["timezone"],
+            lat=lat_val,
+            lon=lon_val,
+            tz_name=tz_name,
+            ayanamsa_mode=AYANAMSA_OPTIONS[ayanamsa_label],
+            node_mode=NODE_MODE_OPTIONS[node_label],
+            utc_offset_hours=float(manual_utc_offset) if use_manual_tz else None,
         )
+
+        tz_display = f"Manual ({chart['utc_offset_str']})" if use_manual_tz else f"{tz_name} ({chart['utc_offset_str']})"
 
         st.divider()
         st.subheader(f"🔮 South Indian Horoscope — {display_name}")
         st.caption(
-            f"DOB: {birth_date.isoformat()} • {loc['address']} • "
-            f"Lat {loc['lat']:.4f}, Lon {loc['lon']:.4f} • "
-            f"TZ: {loc['timezone']} • UTC: {chart['utc_dt'].strftime('%Y-%m-%d %H:%M')}"
+            f"DOB: {birth_date.isoformat()} • Time: {birth_time.strftime('%H:%M:%S')} "
+            f"({birth_time.strftime('%I:%M:%S %p')}) • {loc_address} • "
+            f"Lat {lat_val:.4f}, Lon {lon_val:.4f} • TZ: {tz_display} • "
+            f"UTC: {chart['utc_dt'].strftime('%Y-%m-%d %H:%M:%S')} • "
+            f"Ayanamsa: {format_dms(chart['ayanamsa_deg'])}"
         )
 
         lagna = chart["lagna"]
@@ -162,6 +236,7 @@ if submitted:
                         lagna_rasi=lagna["rasi"],
                         graha_placements=chart["d1_placements"],
                         chart_title="Rashi (D-1)",
+                        graha_degrees=chart["d1_degrees"],
                     ),
                     unsafe_allow_html=True,
                 )
@@ -175,14 +250,30 @@ if submitted:
                     unsafe_allow_html=True,
                 )
 
-            st.markdown("#### Drekkana (D-3) Chart")
-            st.markdown(
-                build_south_indian_html(
-                    lagna_rasi=lagna["d3_rasi"],
-                    graha_placements=chart["d3_placements"],
-                    chart_title="Drekkana (D-3)",
-                ),
-                unsafe_allow_html=True,
+            c3, c4 = st.columns(2)
+            with c3:
+                st.markdown(
+                    build_south_indian_html(
+                        lagna_rasi=lagna["rasi"],
+                        graha_placements=chart["chalit_placements"],
+                        chart_title="Bhava Chalit (Sripati)",
+                    ),
+                    unsafe_allow_html=True,
+                )
+            with c4:
+                st.markdown(
+                    build_south_indian_html(
+                        lagna_rasi=lagna["d3_rasi"],
+                        graha_placements=chart["d3_placements"],
+                        chart_title="Drekkana (D-3)",
+                    ),
+                    unsafe_allow_html=True,
+                )
+
+            st.caption(
+                "Rashi (D-1) places planets strictly by 30° sign. "
+                "Navamsha (D-9) places planets by 3°20' Nakshatra Pada. "
+                "Bhava Chalit (Sripati) shows degree-based house shifts near sign boundaries."
             )
 
         with tab_grahas:

@@ -22,5 +22,6 @@ def get_drekkana_rasi(sidereal_lon: float):
 def get_navamsha_rasi(sidereal_lon: float):
     """Navamsha (D-9): each sign is divided into 9 padas of 3°20'."""
     lon = float(sidereal_lon) % 360.0
-    navamsha_index = int(lon // (360.0 / 108.0)) % 12
+    pada_global = max(0, min(107, int((lon * 3.0) // 10.0)))
+    navamsha_index = pada_global % 12
     return RASIS[navamsha_index]

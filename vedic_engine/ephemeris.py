@@ -1,11 +1,11 @@
-"""Swiss Ephemeris (Lahiri Sidereal) calculations for Lagna, 9 Grahas, Vargas, and Dasha."""
+"""Swiss Ephemeris (Lahiri / selectable Sidereal) calculations for Lagna, 9 Grahas, Vargas, Chalit, and Dasha."""
 
 import datetime
 import pandas as pd
 import pytz
 import swisseph as swe
 
-from .constants import GRAHAS, RASI_ENGLISH, RASI_LORDS
+from .constants import BASE_GRAHAS, RASIS, RASI_ENGLISH, RASI_LORDS
 from .dasha import compute_vimshottari_overview
 from .divisions import get_drekkana_rasi, get_navamsha_rasi, get_rasi_from_longitude
 from .nakshatra import get_nakshatra_details
@@ -15,11 +15,19 @@ SIDEREAL_FLAGS = swe.FLG_SIDEREAL | swe.FLG_SPEED
 
 
 def format_dms(deg_in_rasi: float) -> str:
-    d = int(deg_in_rasi)
-    rem_minutes = (deg_in_rasi - d) * 60.0
+    val = max(0.0, float(deg_in_rasi))
+    d = int(val)
+    rem_minutes = (val - d) * 60.0
     m = int(rem_minutes)
-    s = (rem_minutes - m) * 60.0
+    s = min(59.9, (rem_minutes - m) * 60.0)
     return f"{d:02d}°{m:02d}'{s:04.1f}\""
+
+
+def format_dm(deg_in_rasi: float) -> str:
+    val = float(deg_in_rasi) % 30.0
+    d = int(val)
+    m = min(59, int((val - d) * 60.0))
+    return f"{d:02d}°{m:02d}'"
 
 
 def format_deg_min_sec(deg_in_rasi: float) -> str:
@@ -34,40 +42,116 @@ def _calc_planet_lon_speed(jd_ut: float, planet_id: int):
     return lon_deg, speed_deg
 
 
+def _circular_midpoint(deg_a: float, deg_b: float) -> float:
+    diff = (deg_b - deg_a) % 360.0
+    return (deg_a + diff / 2.0) % 360.0
+
+
+def _calc_sripati_sandhis(jd_ut: float, lat: float, lon: float, lagna_lon: float) -> list[float]:
+    try:
+        cusps, _ = swe.houses_ex(jd_ut, lat, lon, b"O", flags=swe.FLG_SIDEREAL)
+        raw_cusps = cusps[1:13] if len(cusps) == 13 else cusps[:12]
+        if len(raw_cusps) == 12:
+            bhava_madhya = [float(c) % 360.0 for c in raw_cusps]
+            return [
+                _circular_midpoint(bhava_madhya[(i - 1) % 12], bhava_madhya[i])
+                for i in range(12)
+            ]
+    except Exception:
+        pass
+    return [(lagna_lon - 15.0 + i * 30.0) % 360.0 for i in range(12)]
+
+
+def _get_chalit_house(planet_lon: float, sandhis: list[float]) -> int:
+    p = float(planet_lon) % 360.0
+    for i in range(12):
+        start = sandhis[i]
+        end = sandhis[(i + 1) % 12]
+        span = (end - start) % 360.0
+        offset = (p - start) % 360.0
+        if offset < span:
+            return i + 1
+    return 1
+
+
 def calculate_vedic_chart(
     birth_date: datetime.date,
     birth_time: datetime.time,
     lat: float,
     lon: float,
     tz_name: str,
+    ayanamsa_mode: int = swe.SIDM_LAHIRI,
+    node_mode: int = swe.MEAN_NODE,
+    utc_offset_hours: float | None = None,
 ):
-    local_tz = pytz.timezone(tz_name)
-    local_dt = local_tz.localize(datetime.datetime.combine(birth_date, birth_time))
+    swe.set_sid_mode(ayanamsa_mode)
+
+    if utc_offset_hours is not None:
+        tz_obj = datetime.timezone(datetime.timedelta(hours=float(utc_offset_hours)))
+        local_dt = datetime.datetime.combine(birth_date, birth_time).replace(tzinfo=tz_obj)
+    else:
+        local_tz = pytz.timezone(tz_name)
+        local_dt = local_tz.localize(datetime.datetime.combine(birth_date, birth_time))
+
     utc_dt = local_dt.astimezone(pytz.utc)
+    offset_td = local_dt.utcoffset() or datetime.timedelta(0)
+    offset_total_min = int(round(offset_td.total_seconds() / 60.0))
+    sign = "+" if offset_total_min >= 0 else "-"
+    oh, om = divmod(abs(offset_total_min), 60)
+    utc_offset_str = f"UTC{sign}{oh:02d}:{om:02d}"
 
     decimal_hour = utc_dt.hour + utc_dt.minute / 60.0 + utc_dt.second / 3600.0
     jd_ut = swe.julday(utc_dt.year, utc_dt.month, utc_dt.day, decimal_hour)
+    ayanamsa_deg = float(swe.get_ayanamsa_ut(jd_ut)) % 360.0
 
-    # Lagna / Ascendant
+    # Lagna / Ascendant & Sripati Bhava Sandhis
     _, ascmc = swe.houses_ex(jd_ut, lat, lon, b"P", flags=swe.FLG_SIDEREAL)
     lagna_lon = float(ascmc[0]) % 360.0
-    _, lagna_rasi, lagna_deg = get_rasi_from_longitude(lagna_lon)
-    lagna_nak, lagna_pada, _ = get_nakshatra_details(lagna_lon)
+    lagna_rasi_idx, lagna_rasi, lagna_deg = get_rasi_from_longitude(lagna_lon)
+    lagna_nak, lagna_pada, lagna_nak_lord = get_nakshatra_details(lagna_lon)
+    lagna_d9 = get_navamsha_rasi(lagna_lon)
+    lagna_d3, lagna_d3_part = get_drekkana_rasi(lagna_lon)
+    sandhis = _calc_sripati_sandhis(jd_ut, lat, lon, lagna_lon)
 
-    graha_rows = []
+    graha_rows = [
+        {
+            "Graha": "Lagna (Ascendant)",
+            "Rashi (D-1)": f"{lagna_rasi} ({RASI_ENGLISH[lagna_rasi]})",
+            "Rashi Lord": RASI_LORDS[lagna_rasi],
+            "Degree": format_dms(lagna_deg),
+            "Nakshatra": f"{lagna_nak} (P{lagna_pada})",
+            "Nak Lord": lagna_nak_lord,
+            "House": "1",
+            "Chalit House": "1",
+            "Navamsha (D-9)": lagna_d9,
+            "Drekkana (D-3)": f"{lagna_d3} (P{lagna_d3_part})",
+            "Motion": "Ascendant",
+        }
+    ]
+
     graha_map = {}
     d1_placements = {}
     d9_placements = {}
     d3_placements = {}
+    chalit_placements = {}
+    d1_degrees = {"Lagna (Ascendant)": format_dm(lagna_deg)}
 
-    for label, planet_id in GRAHAS:
+    grahas_to_calc = list(BASE_GRAHAS) + [("Rahu (North Node)", node_mode)]
+
+    for label, planet_id in grahas_to_calc:
         p_lon, p_speed = _calc_planet_lon_speed(jd_ut, planet_id)
-        _, rasi, deg_in_rasi = get_rasi_from_longitude(p_lon)
+        rasi_idx, rasi, deg_in_rasi = get_rasi_from_longitude(p_lon)
         nak_name, pada, nak_lord = get_nakshatra_details(p_lon)
         d9_rasi = get_navamsha_rasi(p_lon)
         d3_rasi, d3_part = get_drekkana_rasi(p_lon)
+        d1_house = ((rasi_idx - lagna_rasi_idx) % 12) + 1
+        chalit_house = _get_chalit_house(p_lon, sandhis)
+        chalit_rasi = RASIS[(lagna_rasi_idx + chalit_house - 1) % 12]
+        chalit_label = (
+            f"{chalit_house} (Shifted)" if chalit_house != d1_house else str(chalit_house)
+        )
 
-        if planet_id == swe.MEAN_NODE:
+        if planet_id in (swe.MEAN_NODE, swe.TRUE_NODE):
             is_retro = True
             motion = "Retrograde (Node)"
         elif planet_id in (swe.SUN, swe.MOON):
@@ -85,6 +169,8 @@ def calculate_vedic_chart(
             "is_retro": is_retro,
             "nakshatra": nak_name,
             "pada": pada,
+            "house": d1_house,
+            "chalit_house": chalit_house,
             "d9_rasi": d9_rasi,
             "d3_rasi": d3_rasi,
         }
@@ -92,6 +178,8 @@ def calculate_vedic_chart(
         d1_placements.setdefault(rasi, []).append((label, is_retro))
         d9_placements.setdefault(d9_rasi, []).append((label, is_retro))
         d3_placements.setdefault(d3_rasi, []).append((label, is_retro))
+        chalit_placements.setdefault(chalit_rasi, []).append((label, is_retro))
+        d1_degrees[label] = format_dm(deg_in_rasi)
 
         graha_rows.append(
             {
@@ -101,6 +189,8 @@ def calculate_vedic_chart(
                 "Degree": format_dms(deg_in_rasi),
                 "Nakshatra": f"{nak_name} (P{pada})",
                 "Nak Lord": nak_lord,
+                "House": str(d1_house),
+                "Chalit House": chalit_label,
                 "Navamsha (D-9)": d9_rasi,
                 "Drekkana (D-3)": f"{d3_rasi} (P{d3_part})",
                 "Motion": motion,
@@ -110,10 +200,18 @@ def calculate_vedic_chart(
     # Ketu is 180 degrees opposite Rahu
     rahu_lon = graha_map["Rahu (North Node)"]["lon"]
     ketu_lon = (rahu_lon + 180.0) % 360.0
-    _, ketu_rasi, ketu_deg = get_rasi_from_longitude(ketu_lon)
+    ketu_rasi_idx, ketu_rasi, ketu_deg = get_rasi_from_longitude(ketu_lon)
     ketu_nak, ketu_pada, ketu_nak_lord = get_nakshatra_details(ketu_lon)
     ketu_d9 = get_navamsha_rasi(ketu_lon)
     ketu_d3, ketu_d3_part = get_drekkana_rasi(ketu_lon)
+    ketu_d1_house = ((ketu_rasi_idx - lagna_rasi_idx) % 12) + 1
+    ketu_chalit_house = _get_chalit_house(ketu_lon, sandhis)
+    ketu_chalit_rasi = RASIS[(lagna_rasi_idx + ketu_chalit_house - 1) % 12]
+    ketu_chalit_label = (
+        f"{ketu_chalit_house} (Shifted)"
+        if ketu_chalit_house != ketu_d1_house
+        else str(ketu_chalit_house)
+    )
 
     graha_map["Ketu (South Node)"] = {
         "lon": ketu_lon,
@@ -123,12 +221,16 @@ def calculate_vedic_chart(
         "is_retro": True,
         "nakshatra": ketu_nak,
         "pada": ketu_pada,
+        "house": ketu_d1_house,
+        "chalit_house": ketu_chalit_house,
         "d9_rasi": ketu_d9,
         "d3_rasi": ketu_d3,
     }
     d1_placements.setdefault(ketu_rasi, []).append(("Ketu (South Node)", True))
     d9_placements.setdefault(ketu_d9, []).append(("Ketu (South Node)", True))
     d3_placements.setdefault(ketu_d3, []).append(("Ketu (South Node)", True))
+    chalit_placements.setdefault(ketu_chalit_rasi, []).append(("Ketu (South Node)", True))
+    d1_degrees["Ketu (South Node)"] = format_dm(ketu_deg)
 
     graha_rows.append(
         {
@@ -138,6 +240,8 @@ def calculate_vedic_chart(
             "Degree": format_dms(ketu_deg),
             "Nakshatra": f"{ketu_nak} (P{ketu_pada})",
             "Nak Lord": ketu_nak_lord,
+            "House": str(ketu_d1_house),
+            "Chalit House": ketu_chalit_label,
             "Navamsha (D-9)": ketu_d9,
             "Drekkana (D-3)": f"{ketu_d3} (P{ketu_d3_part})",
             "Motion": "Retrograde (Node)",
@@ -148,7 +252,10 @@ def calculate_vedic_chart(
     dasha_lord, dasha_rem_pct, dasha_rows = compute_vimshottari_overview(moon_lon)
 
     return {
+        "local_dt": local_dt,
         "utc_dt": utc_dt,
+        "utc_offset_str": utc_offset_str,
+        "ayanamsa_deg": ayanamsa_deg,
         "jd_ut": jd_ut,
         "lagna": {
             "lon": lagna_lon,
@@ -156,12 +263,14 @@ def calculate_vedic_chart(
             "deg": lagna_deg,
             "nakshatra": lagna_nak,
             "pada": lagna_pada,
-            "d9_rasi": get_navamsha_rasi(lagna_lon),
-            "d3_rasi": get_drekkana_rasi(lagna_lon)[0],
+            "d9_rasi": lagna_d9,
+            "d3_rasi": lagna_d3,
         },
         "grahas": graha_map,
         "table": pd.DataFrame(graha_rows),
         "d1_placements": d1_placements,
+        "d1_degrees": d1_degrees,
+        "chalit_placements": chalit_placements,
         "d9_placements": d9_placements,
         "d3_placements": d3_placements,
         "dasha": {

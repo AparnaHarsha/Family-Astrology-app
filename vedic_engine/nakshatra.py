@@ -8,8 +8,9 @@ PADA_SPAN = NAKSHATRA_SPAN / 4.0  # 3°20'
 
 def get_nakshatra_details(sidereal_lon: float):
     lon = float(sidereal_lon) % 360.0
-    nak_index = max(0, min(26, int(lon // NAKSHATRA_SPAN)))
-    offset_in_nak = lon % NAKSHATRA_SPAN
-    pada = max(1, min(4, int(offset_in_nak // PADA_SPAN) + 1))
+    # Use exact integer scaling (3 / 10 deg per pada) to avoid float boundary drift at 3°20' multiples.
+    pada_global = max(0, min(107, int((lon * 3.0) // 10.0)))
+    nak_index = pada_global // 4
+    pada = (pada_global % 4) + 1
     lord = NAKSHATRA_LORDS[nak_index]
     return NAKSHATRAS[nak_index], pada, lord
