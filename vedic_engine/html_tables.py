@@ -2,6 +2,8 @@
 
 import html
 
+from .i18n_render import L
+
 THEMES = {
     "cream": {"header": "#8c6d46", "bg": "#fffaf0", "stripe": "#f6ecd9", "line": "#e8d9bf", "accent": "#8c6d46"},
     "mint": {"header": "#2f7d5b", "bg": "#f2fbf6", "stripe": "#e0f3e9", "line": "#c7e6d5", "accent": "#2f7d5b"},
@@ -29,7 +31,8 @@ CHART_THEME_CYCLE = ["cream", "lavender", "mint", "sky", "peach", "rose", "gold"
 
 
 def _esc(v) -> str:
-    return html.escape("" if v is None else str(v))
+    """Escape text for HTML, translated into the current language."""
+    return html.escape("" if v is None else str(L(str(v))))
 
 
 def section_header_html(title: str, theme: str = "cream", subtitle: str = "") -> str:
@@ -98,12 +101,12 @@ def status_cards_html(lists: dict) -> str:
         body = (
             "".join(f'<li style="margin:3px 0;">{_esc(i)}</li>' for i in items)
             if items
-            else '<li style="list-style:none;color:#888;">None</li>'
+            else f'<li style="list-style:none;color:#888;">{_esc("None")}</li>'
         )
         cards.append(
             f'<div style="background:{t["bg"]};border:1px solid {t["line"]};border-top:4px solid {t["header"]};'
             f'border-radius:10px;padding:8px 10px;">'
-            f'<div style="color:{t["header"]};font-weight:700;margin-bottom:4px;">{sym} {key}</div>'
+            f'<div style="color:{t["header"]};font-weight:700;margin-bottom:4px;">{sym} {_esc(key)}</div>'
             f'<ul style="margin:0;padding-left:18px;font-size:13px;color:#333;">{body}</ul></div>'
         )
     return (
@@ -126,7 +129,7 @@ def strength_bars_html(items, theme: str = "peach", title: str = "", unit: str =
             f'<div style="width:{pct:.1f}%;height:100%;border-radius:999px;'
             f'background:linear-gradient(90deg,{t["line"]},{t["header"]});"></div>'
             f'<span style="position:absolute;right:10px;top:2px;font-size:12px;color:#3a2e22;font-weight:600;">'
-            f"{value:.2f}{_esc(unit)} · Rank {rank}</span></div></div>"
+            f"{value:.2f}{_esc(unit)} · {_esc('Rank')} {rank}</span></div></div>"
         )
     head = (
         f'<div style="font-weight:700;color:{t["accent"]};margin-bottom:6px;">{_esc(title)}</div>' if title else ""

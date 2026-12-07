@@ -23,7 +23,8 @@ if getattr(sys, "_vedic_engine_stamp", None) != _engine_stamp:
 from vedic_engine.app_style import APP_CSS, hero_html
 from vedic_engine.i18n import LANGUAGES
 from vedic_engine.i18n import rasi_label
-from vedic_engine.i18n import t as tr
+from vedic_engine.i18n import t as tr_text
+from vedic_engine.i18n_render import L, set_lang, t_fmt
 from vedic_engine.constants import AYANAMSA_OPTIONS, NODE_MODE_OPTIONS, RASIS
 from vedic_engine.ephemeris import calculate_vedic_chart, format_dms
 from vedic_engine.location import format_coordinate, lookup_location_details, parse_coordinate, timezone_for
@@ -204,10 +205,20 @@ with _lang_col:
         key="ui_language",
     )
 LANG = LANGUAGES[_lang_name]
+set_lang(LANG)
 
 
 def T(key: str) -> str:
-    return tr(key, LANG)
+    return tr_text(key, LANG)
+
+
+def cap(text: str) -> None:
+    """Method notes: a caption in English, a collapsed note in other languages."""
+    if LANG == "en":
+        st.caption(text)
+    else:
+        with st.expander(T("method_notes")):
+            st.caption(text)
 
 
 st.markdown(hero_html(T("title"), T("subtitle")), unsafe_allow_html=True)
@@ -498,7 +509,7 @@ if kundli:
         with c4:
             render_chart(lagna["d3_rasi"], chart["d3_placements"], T("c_d3"), theme="sky")
 
-        st.caption(
+        cap(
             "Rashi (D-1) places planets strictly by 30° sign. "
             "Navamsha (D-9) places planets by 3°20' Nakshatra Pada. "
             "Bhava Chalit (Sripati) shows degree-based house shifts near sign boundaries."
@@ -516,7 +527,7 @@ if kundli:
                 "Latitude": format_coordinate(float(inputs["lat"]), True),
                 "Longitude": format_coordinate(float(inputs["lon"]), False),
                 "Coordinates from": inputs.get("coords_source", "—"),
-                "Time Zone": f"UTC offset {chart['utc_offset_str']}",
+                "Time Zone": chart["utc_offset_str"],
                 "UTC Time": chart["utc_dt"].strftime("%Y-%m-%d %H:%M:%S"),
                 "Ayanamsa": f"{inputs['ayanamsa']} — {format_dms(chart['ayanamsa_deg'])}",
                 "Rahu/Ketu": inputs["node_mode"],
@@ -533,14 +544,14 @@ if kundli:
     with tab_planets:
         show_html(section_header_html("🪐 Planets — Sign, Degree, Nakshatra, Pada", "sky"))
         show_html(html_table(chart["table"], "sky"))
-        st.caption("Dignity: Exalted / Debilitated / Moolatrikona / Own Sign. Status: Combust, Vargottama.")
+        cap("Dignity: Exalted / Debilitated / Moolatrikona / Own Sign. Status: Combust, Vargottama.")
 
     with tab_bhava:
         bh1, bh2 = st.columns([1, 1])
         with bh1:
             render_chart(lagna["rasi"], chart["chalit_placements"], T("c_chalit"), theme="mint")
         with bh2:
-            st.markdown(
+            cap(
                 "**Bhava Chalit** places planets by house cusps instead of whole signs. "
                 "A planet near the edge of a sign can move into the neighbouring house here."
             )
@@ -550,8 +561,9 @@ if kundli:
     with tab_vargas:
         labels = [f"{code} — {nm}" for code, nm, _ in SHODASHAVARGA]
         pick = st.multiselect(
-            "Charts to display",
+            L("Charts to display"),
             options=labels,
+            format_func=L,
             default=labels[:4],
             key="varga_pick",
         )
@@ -565,7 +577,7 @@ if kundli:
                 theme = CHART_THEME_CYCLE[varga_order.index(code) % len(CHART_THEME_CYCLE)]
                 with col:
                     render_chart(vc["lagna_rasi"], vc["placements"], f"{varga_names[code]} ({code})", theme=theme)
-                    st.caption(f"{code}: {VARGA_SIGNIFICATION[code]}")
+                    cap(f"{code}: {VARGA_SIGNIFICATION[code]}")
         show_html(section_header_html("🔢 Shodashavarga Table — sign of each graha", "lavender"))
         show_html(html_table(chart["varga_table"], "lavender"))
         show_html(
@@ -578,15 +590,15 @@ if kundli:
     with tab_yogas:
         show_html(section_header_html("👑 Rajyogas", "gold", "From the Rashi (D-1) chart"))
         if chart["yogas"]:
-            st.success(f"{len(chart['yogas'])} yoga(s) found in the Rashi (D-1) chart")
+            st.success(t_fmt("yogas_found", LANG, n=len(chart["yogas"])))
             show_html(html_table(pd.DataFrame(chart["yogas"]), "gold"))
         else:
-            st.info("None of the checked yogas are present in this chart.")
-        with st.expander("Yogas checked"):
+            st.info(L("None of the checked yogas are present in this chart."))
+        with st.expander(L("Yogas checked")):
             st.markdown(bullet_list(CHECKED_YOGAS))
 
     with tab_transit:
-        t_date = st.date_input("Transit date", value=datetime.date.today(), key="transit_date")
+        t_date = st.date_input(L("Transit date"), value=datetime.date.today(), key="transit_date")
         if t_date == datetime.date.today():
             when = datetime.datetime.now(datetime.timezone.utc)
         else:
@@ -596,10 +608,13 @@ if kundli:
         tr = calculate_transits(
             when, lagna["rasi"], moon["rasi"], kundli["ayanamsa_mode"], kundli["node_mode"]
         )
-        st.caption(f"Positions at {when.strftime('%Y-%m-%d %H:%M')} UTC, overlaid on the natal Lagna.")
-        sat_msg = (
-            f"**Saturn: {tr['saturn_status']}** (Saturn is in house {tr['saturn_from_moon']} "
-            f"from the natal Moon, {moon['rasi']})"
+        st.caption(t_fmt("transit_caption", LANG, when=when.strftime("%Y-%m-%d %H:%M")))
+        sat_msg = t_fmt(
+            "saturn_msg",
+            LANG,
+            status=tr["saturn_status"],
+            h=tr["saturn_from_moon"],
+            moon=rasi_label(moon["rasi"], RASIS, LANG),
         )
         in_sade_sati = tr["saturn_from_moon"] in (12, 1, 2)
         (st.warning if in_sade_sati else st.info)(sat_msg)
@@ -619,15 +634,20 @@ if kundli:
         balance = next((p for p in periods if p["start"] <= birth_dt < p["end"]), periods[0])
         bal_years = (balance["end"] - birth_dt).total_seconds() / 86400.0 / YEAR_DAYS
         st.info(
-            f"Janma Nakshatra **{moon['nakshatra']}** → birth Mahadasha **{balance['lord']}**. "
-            f"Balance at birth: **{span_text(bal_years)}**"
+            t_fmt(
+                "dasha_birth",
+                LANG,
+                nak=L(moon["nakshatra"]),
+                lord=L(balance["lord"]),
+                bal=L(span_text(bal_years)),
+            )
         )
         current = running_path(periods, now)
         if current:
             chain = " › ".join(
-                f"{p['lord']} {lvl}" for p, lvl in zip(current, ("Mahadasha", "Antardasha", "Pratyantar"))
+                f"{L(p['lord'])} {L(lvl)}" for p, lvl in zip(current, ("Mahadasha", "Antardasha", "Pratyantar"))
             )
-            st.success(f"**Running now:** {chain} (until {fmt_date(current[-1]['end'])})")
+            st.success(t_fmt("running_now", LANG, chain=chain, date=fmt_date(current[-1]["end"])))
 
         show_html(
             html_table(
@@ -642,18 +662,24 @@ if kundli:
                 "Click a Mahadasha below to see all its Antardashas and Pratyantar dashas",
             )
         )
-        md_tabs = st.tabs([f"{md['lord']} MD" for md in periods])
+        md_tabs = st.tabs([L(md["lord"]) if LANG != "en" else f"{md['lord']} MD" for md in periods])
         for md_tab, md in zip(md_tabs, periods):
             with md_tab:
                 st.markdown(
-                    f"**{md['lord']} Mahadasha:** {fmt_date(md['start'])} to {fmt_date(md['end'])} "
-                    f"({span_text(md['years'])})"
+                    t_fmt(
+                        "md_line",
+                        LANG,
+                        lord=L(md["lord"]),
+                        s=fmt_date(md["start"]),
+                        e=fmt_date(md["end"]),
+                        span=L(span_text(md["years"])),
+                    )
                 )
                 show_html(
                     html_table(
                         pd.DataFrame(periods_rows(md["subs"], birth_dt, now, "Antardasha")),
                         "mint",
-                        f"Antardashas in {md['lord']} Mahadasha",
+                        f"{md['lord']} Mahadasha — Antardashas",
                     )
                 )
                 for i in range(0, len(md["subs"]), 2):
@@ -668,7 +694,7 @@ if kundli:
                                     f"({fmt_date(ad['start'])} – {fmt_date(ad['end'])})",
                                 )
                             )
-        st.caption(
+        cap(
             "Vimshottari dasha from the Moon's Nakshatra at birth. A dasha year is taken as 365.2425 days. "
             "Each Antardasha = Mahadasha years × Antardasha lord years ÷ 120; "
             "each Pratyantar is split again in the same proportion."
@@ -678,7 +704,7 @@ if kundli:
         av = compute_ashtakavarga(chart["grahas"], lagna["rasi"])
         show_html(
             section_header_html(
-                "🔢 Sarvashtakavarga (SAV)", "gold", f"Total {sum(av['sav'])} points · 28 or more in a sign is good"
+                "🔢 Sarvashtakavarga (SAV)", "gold", t_fmt("sav_subtitle", LANG, n=sum(av["sav"]))
             )
         )
         a1, a2 = st.columns(2)
@@ -715,7 +741,7 @@ if kundli:
         for pr_tab, p in zip(pr_tabs, AV_PLANETS):
             with pr_tab:
                 show_html(html_table(prastara_table(av, p), "lavender", f"Prastharashtakavarga of {AV_SHORT[p]}"))
-        st.caption(
+        cap(
             "Parashari Ashtakavarga (BPHS) from the Rashi (D-1) chart: Sun to Saturn and the Lagna give bindus. "
             "Totals: Sun 48, Moon 49, Mars 39, Mercury 54, Jupiter 56, Venus 52, Saturn 39, SAV 337."
         )
@@ -723,8 +749,12 @@ if kundli:
     with tab_jaimini:
         jk = compute_karakamsha(chart["grahas"], chart["d1_placements"], chart["d9_placements"])
         st.info(
-            f"Atmakaraka: **{jk['atmakaraka']}** (highest degree in its sign). "
-            f"It is in **{jk['karakamsha_rasi']}** in the Navamsha, so the **Karakamsha is {jk['karakamsha_rasi']}**."
+            t_fmt(
+                "atmakaraka_info",
+                LANG,
+                ak=L(jk["atmakaraka"]),
+                k=rasi_label(jk["karakamsha_rasi"], RASIS, LANG),
+            )
         )
         k1, k2 = st.columns(2)
         with k1:
@@ -745,7 +775,7 @@ if kundli:
             )
         show_html(section_header_html("🧭 Chara Karakas (Jaimini, 7 karakas)", "teal"))
         show_html(html_table(karaka_table(chart["grahas"], jk["karakas"]), "teal"))
-        st.caption(
+        cap(
             "Karakamsha chart: Rashi (D-1) planets with the Karakamsha sign marked as Lagna. "
             "Swamsha chart: Navamsha (D-9) planets with the Karakamsha sign marked as Lagna. "
             "Chara Karakas use the 7-planet scheme (Sun to Saturn, Rahu and Ketu excluded)."
@@ -753,7 +783,7 @@ if kundli:
 
     with tab_friend:
         ft = friendship_tables(chart["grahas"])
-        st.markdown("Read each row as **how the row planet sees the column planet**.")
+        st.markdown(L("Read each row as **how the row planet sees the column planet**."))
         show_html(
             section_header_html(
                 "🤝 Panchadha Maitri — Five-fold (Combined) Friendship", "rose", "Natural + Temporal"
@@ -771,7 +801,7 @@ if kundli:
                 )
             )
             show_html(html_table(ft["temporal"], "sky"))
-        st.caption(
+        cap(
             "Temporal friend: the other planet is in the 2nd, 3rd, 4th, 10th, 11th or 12th sign from it; "
             "otherwise temporal enemy. Combined: Friend + Friend = Great Friend, Friend + Enemy = Neutral, "
             "Neutral + Friend = Friend, Neutral + Enemy = Enemy, Enemy + Enemy = Great Enemy."
@@ -780,11 +810,11 @@ if kundli:
     with tab_kp:
         show_html(
             section_header_html(
-                "🔭 KP Planets — Sign Lord, Star Lord, Sub Lord", "teal", f"Ayanamsa: {inputs['ayanamsa']}"
+                "🔭 KP Planets — Sign Lord, Star Lord, Sub Lord", "teal", t_fmt("kp_sub", LANG, a=inputs["ayanamsa"])
             )
         )
         show_html(html_table(kp_table(lagna["lon"], chart["grahas"]), "teal"))
-        st.caption(
+        cap(
             "Each Nakshatra (13°20') is divided among the 9 Vimshottari lords in proportion to their dasha "
             "years, starting from the Nakshatra lord; each sub is divided again the same way for the sub-sub lord. "
             "For classic KP, choose the KP (Krishnamurti) ayanamsa in Family Astrology Settings."
@@ -800,10 +830,7 @@ if kundli:
         )
         show_html(html_table(summary_table(sb), "peach"))
         strongest = min(sb["planets"], key=lambda p: sb["planets"][p]["rank"])
-        st.info(
-            f"Strongest planet (by ratio to required strength): **{strongest}**. "
-            "A ratio of 1.0 or more means the planet has at least the strength it needs."
-        )
+        st.info(t_fmt("strongest", LANG, p=L(strongest)))
         s1, s2 = st.columns(2)
         with s1:
             show_html(section_header_html("📍 Sthana Bala (positional)", "gold"))
@@ -830,7 +857,7 @@ if kundli:
         with b2:
             show_html(
                 strength_bars_html(
-                    [(f"House {r['house']}", r["total"] / 60.0, r["rank"]) for r in bhava_rows],
+                    [(f"{L('House')} {r['house']}", r["total"] / 60.0, r["rank"]) for r in bhava_rows],
                     "teal",
                     "Bhav Bala — house strength in rupas",
                     " R",
@@ -842,7 +869,7 @@ if kundli:
             )
         )
         show_html(html_table(bhava_bala_table(bhava_rows), "teal"))
-        st.caption(
+        cap(
             f"Birth was in the {'day' if ctx['is_day'] else 'night'}. "
             f"Lords used — Year (Abda): {ctx['abda_lord']}, Month (Masa): {ctx['masa_lord']}, "
             f"Day (Vara): {ctx['vara_lord']}, Hour (Hora): {ctx['hora_lord']}. "
@@ -857,7 +884,7 @@ if kundli:
         g1, g2 = st.columns([1, 2])
         with g1:
             show_html(
-                section_header_html("⚠️ Ghatak (Ghataka Chakra)", "rose", f"From Janma Rashi {moon['rasi']}")
+                section_header_html("⚠️ Ghatak (Ghataka Chakra)", "rose", t_fmt("ghatak_sub", LANG, r=rasi_label(moon["rasi"], RASIS, LANG)))
             )
             show_html(html_table(ghatak_table(moon["rasi"]), "rose"))
         with g2:
@@ -865,16 +892,13 @@ if kundli:
             show_html(
                 '<div style="background:#fff4d6;border-left:6px solid #e0a800;border-radius:8px;'
                 'padding:10px 14px;margin:4px 0 10px;color:#5c4400;font-size:14px;">'
-                "<b>📝 Note:</b> Favourable points (lucky numbers, good years, lucky days, friendly signs, "
-                "good lagna and similar) are not part of classical Parashari astrology. Each astrology app "
-                "uses its own method, so these values vary from app to app. Here they come from the lord of "
-                "the Rashi and the Lagna, their natural friends, and numerology from the date of birth."
-                "</div>"
+                + T("fav_note")
+                + "</div>"
             )
             show_html(html_table(favourable_table(moon["rasi"], lagna["rasi"]), "mint"))
             show_html(section_header_html("🔢 Numerology Points", "gold", "From the date of birth"))
             show_html(html_table(numerology_table(chart["local_dt"].date()), "gold"))
-        st.caption(
+        cap(
             "Ghatak: times and factors traditionally considered unfavourable for the native, from the Ghataka "
             "Chakra by Moon sign (texts differ slightly). Favourable points: number, day, gem, metal and colour "
             "of the sign lord, with its natural friends."

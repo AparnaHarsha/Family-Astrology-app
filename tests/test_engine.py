@@ -198,3 +198,21 @@ def test_every_language_has_every_label():
         assert len(values) == 5, key
     assert all(len(v) == 12 for v in RASI_LOCAL.values())
     assert all(len(v) == 10 for v in GRAHA_LOCAL.values())
+
+
+def test_rendered_text_translates():
+    from vedic_engine.i18n_render import _NAK_LOCAL, _PHRASES, _PLANETS, _WORDS, L, get_lang, set_lang
+
+    for rows in (_PLANETS, _WORDS, _PHRASES):
+        assert all(len(r) == 5 for r in rows)
+    assert all(len(v) == 27 for v in _NAK_LOCAL.values())
+    assert L("Sarvashtakavarga", "kn") == "ಸರ್ವಾಷ್ಟಕವರ್ಗ"
+    assert L("🪐 Planet Status", "kn") == "🪐 ಗ್ರಹ ಸ್ಥಿತಿ"
+    assert L("Jupiter (Retrograde)", "hi") == "गुरु (वक्री)"
+    assert L("Purva Ashadha Pada 2", "ta") == "பூராடம் பாதம் 2"
+    assert L("Karka 10°34′", "en") == "Karka 10°34′"
+    set_lang("kn")
+    try:
+        assert get_lang() == "kn" and L("Moon") == "ಚಂದ್ರ"
+    finally:
+        set_lang("en")

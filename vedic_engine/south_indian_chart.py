@@ -3,6 +3,7 @@
 from .constants import GRAHA_SHORT, RASIS, RASI_ENGLISH, SOUTH_INDIAN_GRID
 from .html_tables import CHART_THEMES
 from .i18n import graha_label as _gl, rasi_label as _rl, t as _t
+from .i18n_render import L as _L
 
 # Status symbols (retrograde "*" is added from the is_retro flag)
 FLAG_SYMBOLS = {"C": "^", "V": "□", "↑": "↑", "↓": "↓"}
@@ -44,7 +45,7 @@ def build_status_legend_html() -> str:
     ]
     spans = "".join(
         f'<span style="white-space:nowrap;margin:2px 14px 2px 0;">'
-        f'<b style="color:#b25b00;">{sym}</b> {txt}</span>'
+        f'<b style="color:#b25b00;">{sym}</b> {_L(txt)}</span>'
         for sym, txt in items
     )
     return (
@@ -127,7 +128,7 @@ def build_south_indian_html(
                     )
                     tds.append(
                         f'<td colspan="2" rowspan="2" style="{center_style}">'
-                        f'{om_html}{chart_title}<br><span style="font-size:12px;font-weight:400;">'
+                        f'{om_html}{_L(chart_title)}<br><span style="font-size:12px;font-weight:400;">'
                         f'{_t("grid", lang)}</span></td>'
                     )
                     center_rendered = True

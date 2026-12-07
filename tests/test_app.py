@@ -36,3 +36,8 @@ def test_app_generates_and_renders_all_tabs():
         at = at.run()
         assert not at.exception, (language, at.exception)
         assert any(karka in m.value for m in at.markdown), language
+        if language.startswith("ಕನ್ನಡ"):
+            page = " ".join(m.value for m in at.markdown)
+            for word in ("ಗ್ರಹ ಸ್ಥಿತಿ", "ಸರ್ವಾಷ್ಟಕವರ್ಗ", "ಜನ್ಮ ವಿವರಗಳು", "ಷಡ್ಬಲ"):
+                assert word in page, word
+            assert "Sarvashtakavarga" not in page
