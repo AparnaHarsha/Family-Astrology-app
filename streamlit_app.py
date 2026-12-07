@@ -28,6 +28,13 @@ from vedic_engine.south_indian_chart import (
     build_south_indian_html,
     build_status_legend_html,
 )
+from vedic_engine.html_tables import (
+    CHART_THEME_CYCLE,
+    html_table,
+    key_value_table,
+    section_header_html,
+    status_cards_html,
+)
 from vedic_engine.transit import calculate_transits
 from vedic_engine.vargas import SHODASHAVARGA, VARGA_SIGNIFICATION
 from vedic_engine.yogas import CHECKED_YOGAS
@@ -334,7 +341,7 @@ if submitted:
         st.stop()
 
 
-def render_chart(lagna_rasi, placements, title, degrees=None, flags=None):
+def render_chart(lagna_rasi, placements, title, degrees=None, flags=None, theme="cream"):
     st.markdown(
         build_south_indian_html(
             lagna_rasi=lagna_rasi,
@@ -342,9 +349,14 @@ def render_chart(lagna_rasi, placements, title, degrees=None, flags=None):
             chart_title=title,
             graha_degrees=degrees,
             graha_flags=flags,
+            theme=theme,
         ),
         unsafe_allow_html=True,
     )
+
+
+def show_html(fragment: str):
+    st.markdown(fragment, unsafe_allow_html=True)
 
 
 def bullet_list(items):
@@ -354,6 +366,7 @@ def bullet_list(items):
 kundli = st.session_state.get("kundli")
 if kundli:
     chart = kundli["chart"]
+    inputs = kundli["inputs"]
     lagna = chart["lagna"]
     sun = chart["grahas"]["Surya (Sun)"]
     moon = chart["grahas"]["Chandra (Moon)"]
@@ -367,7 +380,7 @@ if kundli:
     st.download_button(
         "💾 Download kundli file (load it back later)",
         data=kundli_file_bytes(kundli),
-        file_name=f"kundli_{_safe_name}_{kundli['inputs']['birth_date']}.json",
+        file_name=f"kundli_{_safe_name}_{inputs['birth_date']}.json",
         mime="application/json",
     )
 
@@ -377,11 +390,22 @@ if kundli:
     m3.metric("🌙 Chandra (Moon)", moon["rasi"], format_dms(moon["deg"]))
     m4.metric("✨ Janma Nakshatra", f"{moon['nakshatra']} P{moon['pada']}")
 
-    tab_charts, tab_vargas, tab_grahas, tab_yogas, tab_transit, tab_dasha = st.tabs(
+    (
+        tab_charts,
+        tab_birth,
+        tab_planets,
+        tab_bhava,
+        tab_vargas,
+        tab_yogas,
+        tab_transit,
+        tab_dasha,
+    ) = st.tabs(
         [
-            "South Indian Charts",
-            "Shodashavarga (16 Charts)",
-            "Navagraha Table",
+            "Kundli Charts",
+            "Birth Details & Panchang",
+            "Planets",
+            "Bhava / Chalit",
+            "Shodashavarga",
             "Rajyogas",
             "Transit (Gochar)",
             "Vimshottari Dasha",
@@ -391,38 +415,69 @@ if kundli:
     with tab_charts:
         c1, c2 = st.columns(2)
         with c1:
-            render_chart(lagna["rasi"], chart["d1_placements"], "Rashi (D-1)", chart["d1_degrees"], flags)
-            st.markdown(build_status_legend_html(), unsafe_allow_html=True)
-            st.markdown(
-                build_degree_grid_html(lagna, chart["grahas"], chart["outer_planets"], flags),
-                unsafe_allow_html=True,
-            )
+            render_chart(lagna["rasi"], chart["d1_placements"], "Rashi (D-1)", chart["d1_degrees"], flags, "cream")
+            show_html(build_status_legend_html())
+            show_html(build_degree_grid_html(lagna, chart["grahas"], chart["outer_planets"], flags))
         with c2:
-            render_chart(lagna["d9_rasi"], chart["d9_placements"], "Navamsha (D-9)", flags=flags)
+            render_chart(lagna["d9_rasi"], chart["d9_placements"], "Navamsha (D-9)", flags=flags, theme="lavender")
 
-
-        st.markdown("#### 🪐 Planet Status")
-        lists = chart["status_lists"]
-        s1, s2, s3, s4, s5 = st.columns(5)
-        for col, (key, icon) in zip(
-            (s1, s2, s3, s4, s5),
-            (("Retrograde", "🔄"), ("Combust", "🔥"), ("Vargottama", "⭐"), ("Exalted", "⬆️"), ("Debilitated", "⬇️")),
-        ):
-            with col:
-                st.markdown(f"**{icon} {key}**")
-                st.markdown(bullet_list(lists[key]))
+        show_html(section_header_html("🪐 Planet Status", "peach"))
+        show_html(status_cards_html(chart["status_lists"]))
 
         c3, c4 = st.columns(2)
         with c3:
-            render_chart(lagna["rasi"], chart["chalit_placements"], "Bhava Chalit (Sripati)")
+            render_chart(lagna["rasi"], chart["chalit_placements"], "Bhava Chalit (Sripati)", theme="mint")
         with c4:
-            render_chart(lagna["d3_rasi"], chart["d3_placements"], "Drekkana (D-3)")
+            render_chart(lagna["d3_rasi"], chart["d3_placements"], "Drekkana (D-3)", theme="sky")
 
         st.caption(
             "Rashi (D-1) places planets strictly by 30° sign. "
             "Navamsha (D-9) places planets by 3°20' Nakshatra Pada. "
             "Bhava Chalit (Sripati) shows degree-based house shifts near sign boundaries."
         )
+
+    with tab_birth:
+        b1, b2 = st.columns(2)
+        with b1:
+            show_html(section_header_html("📜 Birth Details", "cream"))
+            birth_items = {
+                "Name": kundli["display_name"],
+                "Date of Birth": inputs["birth_date"],
+                "Time of Birth": inputs["birth_time"],
+                "Place": inputs.get("address") or inputs.get("city_query") or "—",
+                "Latitude": format_coordinate(float(inputs["lat"]), True),
+                "Longitude": format_coordinate(float(inputs["lon"]), False),
+                "Coordinates from": inputs.get("coords_source", "—"),
+                "Time Zone": f"UTC offset {chart['utc_offset_str']}",
+                "UTC Time": chart["utc_dt"].strftime("%Y-%m-%d %H:%M:%S"),
+                "Ayanamsa": f"{inputs['ayanamsa']} — {format_dms(chart['ayanamsa_deg'])}",
+                "Rahu/Ketu": inputs["node_mode"],
+                "Lagna": f"{lagna['rasi']} {format_dms(lagna['deg'])}",
+                "Rashi (Moon Sign)": moon["rasi"],
+                "Sun Sign (sidereal)": sun["rasi"],
+                "Janma Nakshatra": f"{moon['nakshatra']} Pada {moon['pada']}",
+            }
+            show_html(key_value_table(birth_items, "cream"))
+        with b2:
+            show_html(section_header_html("🌗 Janma Panchang", "peach", "At the moment of birth"))
+            show_html(key_value_table(chart["panchang"], "peach"))
+
+    with tab_planets:
+        show_html(section_header_html("🪐 Planets — Sign, Degree, Nakshatra, Pada", "sky"))
+        show_html(html_table(chart["table"], "sky"))
+        st.caption("Dignity: Exalted / Debilitated / Moolatrikona / Own Sign. Status: Combust, Vargottama.")
+
+    with tab_bhava:
+        bh1, bh2 = st.columns([1, 1])
+        with bh1:
+            render_chart(lagna["rasi"], chart["chalit_placements"], "Bhava Chalit (Sripati)", theme="mint")
+        with bh2:
+            st.markdown(
+                "**Bhava Chalit** places planets by house cusps instead of whole signs. "
+                "A planet near the edge of a sign can move into the neighbouring house here."
+            )
+        show_html(section_header_html("🏠 Bhava Madhya & Chalit Table (Sripati)", "mint"))
+        show_html(html_table(chart["bhava_table"], "mint"))
 
     with tab_vargas:
         labels = [f"{code} — {nm}" for code, nm, _ in SHODASHAVARGA]
@@ -433,24 +488,30 @@ if kundli:
             key="varga_pick",
         )
         picked = [lbl.split(" — ")[0] for lbl in pick]
+        varga_names = {c: n for c, n, _ in SHODASHAVARGA}
+        varga_order = [c for c, _, _ in SHODASHAVARGA]
         for i in range(0, len(picked), 2):
             cols = st.columns(2)
             for col, code in zip(cols, picked[i : i + 2]):
                 vc = chart["varga_charts"][code]
-                nm = dict((c, n) for c, n, _ in SHODASHAVARGA)[code]
+                theme = CHART_THEME_CYCLE[varga_order.index(code) % len(CHART_THEME_CYCLE)]
                 with col:
-                    render_chart(vc["lagna_rasi"], vc["placements"], f"{nm} ({code})")
+                    render_chart(vc["lagna_rasi"], vc["placements"], f"{varga_names[code]} ({code})", theme=theme)
                     st.caption(f"{code}: {VARGA_SIGNIFICATION[code]}")
-        st.markdown("**All 16 vargas — sign of each graha**")
-        st.dataframe(chart["varga_table"], use_container_width=True, hide_index=True)
-
-    with tab_grahas:
-        st.dataframe(chart["table"], use_container_width=True, hide_index=True)
+        show_html(section_header_html("🔢 Shodashavarga Table — sign of each graha", "lavender"))
+        show_html(html_table(chart["varga_table"], "lavender"))
+        show_html(
+            section_header_html(
+                "🏠 Shodashavarga Bhav Table — house of each graha", "rose", "Counted from the Lagna of each varga"
+            )
+        )
+        show_html(html_table(chart["varga_house_table"], "rose"))
 
     with tab_yogas:
+        show_html(section_header_html("👑 Rajyogas", "gold", "From the Rashi (D-1) chart"))
         if chart["yogas"]:
             st.success(f"{len(chart['yogas'])} yoga(s) found in the Rashi (D-1) chart")
-            st.dataframe(pd.DataFrame(chart["yogas"]), use_container_width=True, hide_index=True)
+            show_html(html_table(pd.DataFrame(chart["yogas"]), "gold"))
         else:
             st.info("None of the checked yogas are present in this chart.")
         with st.expander("Yogas checked"):
@@ -466,18 +527,24 @@ if kundli:
             when, lagna["rasi"], moon["rasi"], kundli["ayanamsa_mode"], kundli["node_mode"]
         )
         st.caption(f"Positions at {when.strftime('%Y-%m-%d %H:%M')} UTC, overlaid on the natal Lagna.")
-        sat_msg = f"**Saturn: {tr['saturn_status']}** (Saturn is in house {tr['saturn_from_moon']} from the natal Moon, {moon['rasi']})"
-        (st.warning if "Sade Sati" in tr["saturn_status"] and "No" not in tr["saturn_status"] else st.info)(sat_msg)
+        sat_msg = (
+            f"**Saturn: {tr['saturn_status']}** (Saturn is in house {tr['saturn_from_moon']} "
+            f"from the natal Moon, {moon['rasi']})"
+        )
+        in_sade_sati = tr["saturn_from_moon"] in (12, 1, 2)
+        (st.warning if in_sade_sati else st.info)(sat_msg)
         tc1, tc2 = st.columns(2)
         with tc1:
-            render_chart(lagna["rasi"], chart["d1_placements"], "Natal Rashi (D-1)", chart["d1_degrees"])
+            render_chart(lagna["rasi"], chart["d1_placements"], "Natal Rashi (D-1)", chart["d1_degrees"], theme="cream")
         with tc2:
-            render_chart(lagna["rasi"], tr["placements"], "Transit (Gochar)")
-        st.dataframe(tr["table"], use_container_width=True, hide_index=True)
+            render_chart(lagna["rasi"], tr["placements"], "Transit (Gochar)", theme="rose")
+        show_html(section_header_html("🌍 Transit Positions", "rose"))
+        show_html(html_table(tr["table"], "rose"))
 
     with tab_dasha:
+        show_html(section_header_html("⏳ Vimshottari Dasha", "teal"))
         st.info(
             f"Birth Mahadasha Lord: **{chart['dasha']['birth_lord']}** "
             f"(~{chart['dasha']['remaining_pct']}% of current Nakshatra remaining at birth)"
         )
-        st.dataframe(chart["dasha"]["table"], use_container_width=True, hide_index=True)
+        show_html(html_table(chart["dasha"]["table"], "teal"))

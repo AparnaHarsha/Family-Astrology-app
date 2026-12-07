@@ -5,7 +5,8 @@ import pandas as pd
 import pytz
 import swisseph as swe
 
-from .constants import BASE_GRAHAS, RASIS, RASI_ENGLISH, RASI_LORDS
+from .constants import BASE_GRAHAS, GRAHA_SHORT, RASIS, RASI_ENGLISH, RASI_LORDS
+from .panchang import compute_panchang
 from .dasha import compute_vimshottari_overview
 from .divisions import get_drekkana_rasi, get_navamsha_rasi, get_rasi_from_longitude
 from .nakshatra import get_nakshatra_details
@@ -50,19 +51,27 @@ def _circular_midpoint(deg_a: float, deg_b: float) -> float:
     return (deg_a + diff / 2.0) % 360.0
 
 
-def _calc_sripati_sandhis(jd_ut: float, lat: float, lon: float, lagna_lon: float) -> list[float]:
+def _calc_sripati_bhavas(jd_ut: float, lat: float, lon: float, lagna_lon: float):
+    """Return (bhava_madhya, sandhis): Sripati house mid-points and the house start points."""
     try:
         cusps, _ = swe.houses_ex(jd_ut, lat, lon, b"O", flags=swe.FLG_SIDEREAL)
         raw_cusps = cusps[1:13] if len(cusps) == 13 else cusps[:12]
         if len(raw_cusps) == 12:
             bhava_madhya = [float(c) % 360.0 for c in raw_cusps]
-            return [
+            sandhis = [
                 _circular_midpoint(bhava_madhya[(i - 1) % 12], bhava_madhya[i])
                 for i in range(12)
             ]
+            return bhava_madhya, sandhis
     except Exception:
         pass
-    return [(lagna_lon - 15.0 + i * 30.0) % 360.0 for i in range(12)]
+    madhya = [(lagna_lon + i * 30.0) % 360.0 for i in range(12)]
+    return madhya, [(m - 15.0) % 360.0 for m in madhya]
+
+
+def _sign_deg(lon: float) -> str:
+    _, rasi, deg = get_rasi_from_longitude(lon)
+    return f"{rasi} {format_dms(deg)}"
 
 
 def _get_chalit_house(planet_lon: float, sandhis: list[float]) -> int:
@@ -114,7 +123,7 @@ def calculate_vedic_chart(
     lagna_nak, lagna_pada, lagna_nak_lord = get_nakshatra_details(lagna_lon)
     lagna_d9 = get_navamsha_rasi(lagna_lon)
     lagna_d3, lagna_d3_part = get_drekkana_rasi(lagna_lon)
-    sandhis = _calc_sripati_sandhis(jd_ut, lat, lon, lagna_lon)
+    bhava_madhya, sandhis = _calc_sripati_bhavas(jd_ut, lat, lon, lagna_lon)
 
     graha_rows = [
         {
@@ -122,7 +131,8 @@ def calculate_vedic_chart(
             "Rashi (D-1)": f"{lagna_rasi} ({RASI_ENGLISH[lagna_rasi]})",
             "Rashi Lord": RASI_LORDS[lagna_rasi],
             "Degree": format_dms(lagna_deg),
-            "Nakshatra": f"{lagna_nak} (P{lagna_pada})",
+            "Nakshatra": lagna_nak,
+            "Pada": lagna_pada,
             "Nak Lord": lagna_nak_lord,
             "House": "1",
             "Chalit House": "1",
@@ -190,7 +200,8 @@ def calculate_vedic_chart(
                 "Rashi (D-1)": f"{rasi} ({RASI_ENGLISH[rasi]})",
                 "Rashi Lord": RASI_LORDS[rasi],
                 "Degree": format_dms(deg_in_rasi),
-                "Nakshatra": f"{nak_name} (P{pada})",
+                "Nakshatra": nak_name,
+                "Pada": pada,
                 "Nak Lord": nak_lord,
                 "House": str(d1_house),
                 "Chalit House": chalit_label,
@@ -241,7 +252,8 @@ def calculate_vedic_chart(
             "Rashi (D-1)": f"{ketu_rasi} ({RASI_ENGLISH[ketu_rasi]})",
             "Rashi Lord": RASI_LORDS[ketu_rasi],
             "Degree": format_dms(ketu_deg),
-            "Nakshatra": f"{ketu_nak} (P{ketu_pada})",
+            "Nakshatra": ketu_nak,
+            "Pada": ketu_pada,
             "Nak Lord": ketu_nak_lord,
             "House": str(ketu_d1_house),
             "Chalit House": ketu_chalit_label,
@@ -273,6 +285,41 @@ def calculate_vedic_chart(
     varga_charts, varga_by_body = compute_shodashavarga(body_lons, retro_flags)
     varga_table = pd.DataFrame(
         [{"Graha": label, **codes} for label, codes in varga_by_body.items()]
+    )
+    # Shodashavarga Bhav table: house of each body counted from that varga's Lagna
+    varga_house_rows = []
+    for label, codes in varga_by_body.items():
+        row = {"Graha": label}
+        for code, rasi in codes.items():
+            v_lagna = varga_charts[code]["lagna_rasi"]
+            row[code] = ((RASIS.index(rasi) - RASIS.index(v_lagna)) % 12) + 1
+        varga_house_rows.append(row)
+    varga_house_table = pd.DataFrame(varga_house_rows)
+
+    # Bhava Madhya / Chalit table (Sripati)
+    bhava_rows = []
+    for i in range(12):
+        occupants = [
+            GRAHA_SHORT.get(k, k) for k, v in graha_map.items() if v["chalit_house"] == i + 1
+        ]
+        bhava_rows.append(
+            {
+                "Bhava": i + 1,
+                "Bhava Arambha (Start)": _sign_deg(sandhis[i]),
+                "Bhava Madhya (Mid)": _sign_deg(bhava_madhya[i]),
+                "Bhava Anta (End)": _sign_deg(sandhis[(i + 1) % 12]),
+                "Planets (Chalit)": ", ".join(occupants) or "—",
+            }
+        )
+    bhava_table = pd.DataFrame(bhava_rows)
+
+    panchang = compute_panchang(
+        jd_ut=jd_ut,
+        sun_lon=graha_map["Surya (Sun)"]["lon"],
+        moon_lon=graha_map["Chandra (Moon)"]["lon"],
+        lat=lat,
+        lon=lon,
+        local_dt=local_dt,
     )
 
     # Outer planets (shown in the degree grid only, as on AstroSage)
@@ -308,6 +355,9 @@ def calculate_vedic_chart(
         "yogas": yogas,
         "varga_charts": varga_charts,
         "varga_table": varga_table,
+        "varga_house_table": varga_house_table,
+        "bhava_table": bhava_table,
+        "panchang": panchang,
         "d1_placements": d1_placements,
         "d1_degrees": d1_degrees,
         "chalit_placements": chalit_placements,

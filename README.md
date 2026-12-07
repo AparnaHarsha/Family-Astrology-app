@@ -18,3 +18,5 @@ Modular Streamlit + Swiss Ephemeris (`pysweph`) South Indian horoscope applicati
   - `planet_status.py`: Retrograde, combust, vargottama, exalted / debilitated / own / moolatrikona
   - `yogas.py`: Rajyoga detection (Pancha Mahapurusha, Gaja Kesari, Kendra-Trikona, Viparita, Neecha Bhanga, …)
   - `transit.py`: Gochar positions from natal Lagna and Moon, Sade Sati status
+  - `panchang.py`: Janma Panchang (Tithi, Vara, Nakshatra, Yoga, Karana, sunrise/sunset)
+  - `html_tables.py`: Colour themes and themed HTML tables, headers and cards

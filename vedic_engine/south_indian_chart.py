@@ -1,6 +1,7 @@
 """South Indian fixed 4x4 Kundli grid HTML renderer."""
 
 from .constants import GRAHA_SHORT, RASIS, RASI_ENGLISH, SOUTH_INDIAN_GRID
+from .html_tables import CHART_THEMES
 
 # AstroSage-style status symbols (retrograde "*" is added from the is_retro flag)
 FLAG_SYMBOLS = {"C": "^", "V": "□", "↑": "↑", "↓": "↓"}
@@ -91,16 +92,18 @@ def build_south_indian_html(
     graha_degrees: dict | None = None,
     show_houses: bool = True,
     graha_flags: dict | None = None,
+    theme: str = "cream",
 ) -> str:
+    th = CHART_THEMES.get(theme, CHART_THEMES["cream"])
     cell_style = (
-        "border: 1px solid #8c6d46; width: 25%; height: 96px; "
+        f"border: 1px solid {th['border']}; width: 25%; height: 96px; "
         "vertical-align: top; padding: 6px; font-family: sans-serif; "
-        "background-color: #fffdf9;"
+        f"background-color: {th['cell']};"
     )
     center_style = (
-        "border: 1px solid #d8cbb8; background-color: #faf5ec; "
+        f"border: 1px solid {th['border']}; background-color: {th['center']}; "
         "text-align: center; vertical-align: middle; font-family: sans-serif; "
-        "color: #5a4328; font-weight: 600;"
+        f"color: {th['center_fg']}; font-weight: 600;"
     )
 
     lagna_idx = RASIS.index(lagna_rasi) if lagna_rasi in RASIS else 0
@@ -145,7 +148,10 @@ def build_south_indian_html(
                     if graha_degrees and graha_label in graha_degrees
                     else ""
                 )
-                tokens.append(f"<span>{short}{suffix}{deg_html}</span>")
+                color = GRAHA_COLORS.get(graha_label, "#333")
+                tokens.append(
+                    f"<span style='color:{color};font-weight:600;'>{short}{suffix}</span>{deg_html}"
+                )
 
             occupants_html = "<br>".join(tokens) if tokens else '<span style="color:#bbb;">—</span>'
             lagna_border = "box-shadow: inset 0 0 0 2px #b22222;" if lagna_rasi == rasi_name else ""
@@ -158,7 +164,7 @@ def build_south_indian_html(
 
             tds.append(
                 f'<td style="{cell_style}{lagna_border}">'
-                f'<div style="font-size:11px;color:#7a6248;margin-bottom:4px;">{rasi_name}{house_badge}</div>'
+                f'<div style="font-size:11px;color:{th["label"]};margin-bottom:4px;">{rasi_name}{house_badge}</div>'
                 f'<div style="font-size:12.5px;line-height:1.35;">{occupants_html}</div>'
                 f'</td>'
             )
