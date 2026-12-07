@@ -71,11 +71,11 @@ def cached_location(city_query: str):
 
 
 if "birth_year" not in st.session_state:
-    st.session_state.birth_year = 1990
+    st.session_state.birth_year = 1980
 if "birth_month" not in st.session_state:
     st.session_state.birth_month = 1
 if "birth_day" not in st.session_state:
-    st.session_state.birth_day = 1
+    st.session_state.birth_day = 18
 
 
 def shift_years(delta: int):
@@ -211,7 +211,7 @@ with st.form("birth_details_form"):
     with t_col1:
         birth_time_hm = st.time_input(
             "Exact Time of Birth (24h HH:MM)",
-            value=datetime.time(12, 0),
+            value=datetime.time(18, 40),
             step=datetime.timedelta(minutes=1),
         )
     with t_col2:
