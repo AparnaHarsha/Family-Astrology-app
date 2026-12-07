@@ -10,10 +10,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
       - run: pip install -r requirements.txt pytest
-      - run: pytest -q
+      - name: Run tests
+        shell: bash
+        run: |
+          set +e
+          pytest -q --tb=line -rfE 2>&1 | tee pytest-out.txt
+          status=${PIPESTATUS[0]}
+          # Show each failure as an annotation on the run page
+          grep -E "^(FAILED|ERROR) " pytest-out.txt | cut -c1-900 | while read -r line; do echo "::error::$line"; done
+          exit $status
