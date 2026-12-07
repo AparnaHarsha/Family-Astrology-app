@@ -22,3 +22,5 @@ Modular Streamlit + Swiss Ephemeris (`pysweph`) South Indian horoscope applicati
   - `html_tables.py`: Colour themes and themed HTML tables, headers and cards
   - `ashtakavarga.py`: Bhinnashtakavarga, Sarvashtakavarga and Prastharashtakavarga (BPHS bindu tables)
   - `jaimini.py`: Chara Karakas, Karakamsha and Swamsha charts
+  - `friendship.py`: Natural, temporal and five-fold combined planetary friendship
+  - `kp.py`: KP sign lord, star lord, sub lord and sub-sub lord

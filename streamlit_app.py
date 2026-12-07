@@ -53,6 +53,8 @@ from vedic_engine.ashtakavarga import (
     sav_by_house_table,
 )
 from vedic_engine.jaimini import compute_karakamsha, karaka_table
+from vedic_engine.friendship import friendship_tables
+from vedic_engine.kp import kp_table
 from vedic_engine.transit import calculate_transits
 from vedic_engine.vargas import SHODASHAVARGA, VARGA_SIGNIFICATION
 from vedic_engine.yogas import CHECKED_YOGAS
@@ -419,6 +421,8 @@ if kundli:
         tab_dasha,
         tab_ashtaka,
         tab_jaimini,
+        tab_friend,
+        tab_kp,
     ) = st.tabs(
         [
             "Kundli Charts",
@@ -431,6 +435,8 @@ if kundli:
             "Vimshottari Dasha",
             "Ashtakavarga",
             "Karakamsha / Swamsha",
+            "Friendship",
+            "KP Planets-Sub",
         ]
     )
 
@@ -701,4 +707,43 @@ if kundli:
             "Karakamsha chart: Rashi (D-1) planets with the Karakamsha sign marked as Lagna. "
             "Swamsha chart: Navamsha (D-9) planets with the Karakamsha sign marked as Lagna. "
             "Chara Karakas use the 7-planet scheme (Sun to Saturn, Rahu and Ketu excluded)."
+        )
+
+    with tab_friend:
+        ft = friendship_tables(chart["grahas"])
+        st.markdown("Read each row as **how the row planet sees the column planet**.")
+        show_html(
+            section_header_html(
+                "🤝 Panchadha Maitri — Five-fold (Combined) Friendship", "rose", "Natural + Temporal"
+            )
+        )
+        show_html(html_table(ft["combined"], "rose"))
+        f1, f2 = st.columns(2)
+        with f1:
+            show_html(section_header_html("🌿 Naisargika — Natural Friendship", "mint", "Fixed for all charts"))
+            show_html(html_table(ft["natural"], "mint"))
+        with f2:
+            show_html(
+                section_header_html(
+                    "⏱️ Tatkalika — Temporal Friendship", "sky", "From this chart's sign positions"
+                )
+            )
+            show_html(html_table(ft["temporal"], "sky"))
+        st.caption(
+            "Temporal friend: the other planet is in the 2nd, 3rd, 4th, 10th, 11th or 12th sign from it; "
+            "otherwise temporal enemy. Combined: Friend + Friend = Great Friend, Friend + Enemy = Neutral, "
+            "Neutral + Friend = Friend, Neutral + Enemy = Enemy, Enemy + Enemy = Great Enemy."
+        )
+
+    with tab_kp:
+        show_html(
+            section_header_html(
+                "🔭 KP Planets — Sign Lord, Star Lord, Sub Lord", "teal", f"Ayanamsa: {inputs['ayanamsa']}"
+            )
+        )
+        show_html(html_table(kp_table(lagna["lon"], chart["grahas"]), "teal"))
+        st.caption(
+            "Each Nakshatra (13°20') is divided among the 9 Vimshottari lords in proportion to their dasha "
+            "years, starting from the Nakshatra lord; each sub is divided again the same way for the sub-sub lord. "
+            "For classic KP, choose the KP (Krishnamurti) ayanamsa in Family Astrology Settings."
         )
