@@ -9,6 +9,9 @@ from .constants import BASE_GRAHAS, RASIS, RASI_ENGLISH, RASI_LORDS
 from .dasha import compute_vimshottari_overview
 from .divisions import get_drekkana_rasi, get_navamsha_rasi, get_rasi_from_longitude
 from .nakshatra import get_nakshatra_details
+from .planet_status import compute_planet_status
+from .vargas import compute_shodashavarga
+from .yogas import detect_yogas
 
 swe.set_sid_mode(swe.SIDM_LAHIRI)
 SIDEREAL_FLAGS = swe.FLG_SIDEREAL | swe.FLG_SPEED
@@ -248,6 +251,30 @@ def calculate_vedic_chart(
         }
     )
 
+    lagna_info = {"rasi": lagna_rasi, "d9_rasi": lagna_d9}
+    planet_status, status_lists = compute_planet_status(graha_map, lagna_info)
+    for row in graha_rows:
+        st_row = planet_status.get(row["Graha"])
+        row["Dignity"] = (st_row["dignity"] or "—") if st_row else "—"
+        if st_row:
+            tags = []
+            if st_row["combust"]:
+                tags.append("Combust")
+            if st_row["vargottama"]:
+                tags.append("Vargottama")
+            row["Status"] = ", ".join(tags) or "—"
+        else:
+            row["Status"] = "Vargottama" if lagna_rasi == lagna_d9 else "—"
+
+    yogas = detect_yogas(graha_map, lagna_rasi, planet_status)
+
+    body_lons = {"Lagna (Ascendant)": lagna_lon, **{k: v["lon"] for k, v in graha_map.items()}}
+    retro_flags = {k: v["is_retro"] for k, v in graha_map.items()}
+    varga_charts, varga_by_body = compute_shodashavarga(body_lons, retro_flags)
+    varga_table = pd.DataFrame(
+        [{"Graha": label, **codes} for label, codes in varga_by_body.items()]
+    )
+
     moon_lon = graha_map["Chandra (Moon)"]["lon"]
     dasha_lord, dasha_rem_pct, dasha_rows = compute_vimshottari_overview(moon_lon)
 
@@ -268,6 +295,11 @@ def calculate_vedic_chart(
         },
         "grahas": graha_map,
         "table": pd.DataFrame(graha_rows),
+        "planet_status": planet_status,
+        "status_lists": status_lists,
+        "yogas": yogas,
+        "varga_charts": varga_charts,
+        "varga_table": varga_table,
         "d1_placements": d1_placements,
         "d1_degrees": d1_degrees,
         "chalit_placements": chalit_placements,

@@ -14,3 +14,7 @@ Modular Streamlit + Swiss Ephemeris (`pysweph`) South Indian horoscope applicati
   - `dasha.py`: Vimshottari Mahadasha overview
   - `ephemeris.py`: Lahiri sidereal longitudes and chart builder
   - `south_indian_chart.py`: Fixed 4x4 South Indian Kundli HTML renderer
+  - `vargas.py`: Shodashavarga — all 16 Parashari divisional charts (D-1 … D-60)
+  - `planet_status.py`: Retrograde, combust, vargottama, exalted / debilitated / own / moolatrikona
+  - `yogas.py`: Rajyoga detection (Pancha Mahapurusha, Gaja Kesari, Kendra-Trikona, Viparita, Neecha Bhanga, …)
+  - `transit.py`: Gochar positions from natal Lagna and Moon, Sade Sati status

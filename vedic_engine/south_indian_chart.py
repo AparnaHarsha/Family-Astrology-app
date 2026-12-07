@@ -9,6 +9,7 @@ def build_south_indian_html(
     chart_title: str = "Rashi (D-1)",
     graha_degrees: dict | None = None,
     show_houses: bool = True,
+    graha_flags: dict | None = None,
 ) -> str:
     cell_style = (
         "border: 1px solid #8c6d46; width: 25%; height: 96px; "
@@ -52,6 +53,12 @@ def build_south_indian_html(
             for graha_label, is_retro in graha_placements.get(rasi_name, []):
                 short = GRAHA_SHORT.get(graha_label, graha_label[:2])
                 suffix = "(R)" if is_retro else ""
+                extra = [f for f in (graha_flags or {}).get(graha_label, []) if f != "R"]
+                if extra:
+                    suffix += (
+                        "<sup style='color:#b25b00;font-weight:600;'>"
+                        f"{' '.join(extra)}</sup>"
+                    )
                 deg_html = (
                     f" <span style='color:#666;font-size:11px;'>{graha_degrees[graha_label]}</span>"
                     if graha_degrees and graha_label in graha_degrees

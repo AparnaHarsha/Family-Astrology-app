@@ -2,12 +2,29 @@
 
 import calendar
 import datetime
+import pathlib
+import sys
+
+import pandas as pd
 import streamlit as st
+
+# Streamlit Cloud reruns this script after a git push but can keep old copies of
+# vedic_engine modules in memory, causing ImportErrors for newly added names.
+# When any engine file changes on disk, drop the cached modules so they re-import.
+_ENGINE_DIR = pathlib.Path(__file__).parent / "vedic_engine"
+_engine_stamp = max(p.stat().st_mtime for p in _ENGINE_DIR.glob("*.py"))
+if getattr(sys, "_vedic_engine_stamp", None) != _engine_stamp:
+    for _mod in [m for m in sys.modules if m == "vedic_engine" or m.startswith("vedic_engine.")]:
+        del sys.modules[_mod]
+    sys._vedic_engine_stamp = _engine_stamp
 
 from vedic_engine.constants import AYANAMSA_OPTIONS, NODE_MODE_OPTIONS
 from vedic_engine.ephemeris import calculate_vedic_chart, format_dms
 from vedic_engine.location import lookup_location_details
 from vedic_engine.south_indian_chart import build_south_indian_html
+from vedic_engine.transit import calculate_transits
+from vedic_engine.vargas import SHODASHAVARGA, VARGA_SIGNIFICATION
+from vedic_engine.yogas import CHECKED_YOGAS
 
 MIN_YEAR = 1800
 MAX_YEAR = 2100
@@ -182,12 +199,13 @@ if submitted:
             tz_name = loc["timezone"] or "UTC"
             loc_address = loc["address"]
         else:
+            loc = None
             lat_val = float(manual_lat)
             lon_val = float(manual_lon)
             tz_name = "UTC"
             loc_address = "Custom Coordinates"
 
-        if not use_manual_tz and not (birth_city.strip() and loc.get("timezone")):
+        if not use_manual_tz and not (loc and loc.get("timezone")):
             st.error("Could not determine a timezone for those coordinates.")
             st.stop()
 
@@ -202,89 +220,160 @@ if submitted:
             utc_offset_hours=float(manual_utc_offset) if use_manual_tz else None,
         )
 
-        tz_display = f"Manual ({chart['utc_offset_str']})" if use_manual_tz else f"{tz_name} ({chart['utc_offset_str']})"
-
-        st.divider()
-        st.subheader(f"🔮 South Indian Horoscope — {display_name}")
-        st.caption(
-            f"DOB: {birth_date.isoformat()} • Time: {birth_time.strftime('%H:%M:%S')} "
-            f"({birth_time.strftime('%I:%M:%S %p')}) • {loc_address} • "
-            f"Lat {lat_val:.4f}, Lon {lon_val:.4f} • TZ: {tz_display} • "
-            f"UTC: {chart['utc_dt'].strftime('%Y-%m-%d %H:%M:%S')} • "
-            f"Ayanamsa: {format_dms(chart['ayanamsa_deg'])}"
+        tz_display = (
+            f"Manual ({chart['utc_offset_str']})" if use_manual_tz else f"{tz_name} ({chart['utc_offset_str']})"
         )
-
-        lagna = chart["lagna"]
-        sun = chart["grahas"]["Surya (Sun)"]
-        moon = chart["grahas"]["Chandra (Moon)"]
-
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("🌅 Lagna", lagna["rasi"], format_dms(lagna["deg"]))
-        m2.metric("🌞 Surya (Sun)", sun["rasi"], format_dms(sun["deg"]))
-        m3.metric("🌙 Chandra (Moon)", moon["rasi"], format_dms(moon["deg"]))
-        m4.metric("✨ Janma Nakshatra", f"{moon['nakshatra']} P{moon['pada']}")
-
-        tab_charts, tab_grahas, tab_dasha = st.tabs(
-            ["South Indian Charts", "Navagraha & Vargas", "Vimshottari Dasha"]
-        )
-
-        with tab_charts:
-            c1, c2 = st.columns(2)
-            with c1:
-                st.markdown(
-                    build_south_indian_html(
-                        lagna_rasi=lagna["rasi"],
-                        graha_placements=chart["d1_placements"],
-                        chart_title="Rashi (D-1)",
-                        graha_degrees=chart["d1_degrees"],
-                    ),
-                    unsafe_allow_html=True,
-                )
-            with c2:
-                st.markdown(
-                    build_south_indian_html(
-                        lagna_rasi=lagna["d9_rasi"],
-                        graha_placements=chart["d9_placements"],
-                        chart_title="Navamsha (D-9)",
-                    ),
-                    unsafe_allow_html=True,
-                )
-
-            c3, c4 = st.columns(2)
-            with c3:
-                st.markdown(
-                    build_south_indian_html(
-                        lagna_rasi=lagna["rasi"],
-                        graha_placements=chart["chalit_placements"],
-                        chart_title="Bhava Chalit (Sripati)",
-                    ),
-                    unsafe_allow_html=True,
-                )
-            with c4:
-                st.markdown(
-                    build_south_indian_html(
-                        lagna_rasi=lagna["d3_rasi"],
-                        graha_placements=chart["d3_placements"],
-                        chart_title="Drekkana (D-3)",
-                    ),
-                    unsafe_allow_html=True,
-                )
-
-            st.caption(
-                "Rashi (D-1) places planets strictly by 30° sign. "
-                "Navamsha (D-9) places planets by 3°20' Nakshatra Pada. "
-                "Bhava Chalit (Sripati) shows degree-based house shifts near sign boundaries."
-            )
-
-        with tab_grahas:
-            st.dataframe(chart["table"], use_container_width=True, hide_index=True)
-
-        with tab_dasha:
-            st.info(
-                f"Birth Mahadasha Lord: **{chart['dasha']['birth_lord']}** "
-                f"(~{chart['dasha']['remaining_pct']}% of current Nakshatra remaining at birth)"
-            )
-            st.dataframe(chart["dasha"]["table"], use_container_width=True, hide_index=True)
-
+        # Keep the result so widgets below (varga picker, transit date) can rerun without losing it.
+        st.session_state.kundli = {
+            "chart": chart,
+            "display_name": display_name,
+            "caption": (
+                f"DOB: {birth_date.isoformat()} • Time: {birth_time.strftime('%H:%M:%S')} "
+                f"({birth_time.strftime('%I:%M:%S %p')}) • {loc_address} • "
+                f"Lat {lat_val:.4f}, Lon {lon_val:.4f} • TZ: {tz_display} • "
+                f"UTC: {chart['utc_dt'].strftime('%Y-%m-%d %H:%M:%S')} • "
+                f"Ayanamsa: {format_dms(chart['ayanamsa_deg'])}"
+            ),
+            "ayanamsa_mode": AYANAMSA_OPTIONS[ayanamsa_label],
+            "node_mode": NODE_MODE_OPTIONS[node_label],
+        }
     except Exception as exc:
         st.error(f"An error occurred while generating the horoscope: {exc}")
+        st.stop()
+
+
+def render_chart(lagna_rasi, placements, title, degrees=None, flags=None):
+    st.markdown(
+        build_south_indian_html(
+            lagna_rasi=lagna_rasi,
+            graha_placements=placements,
+            chart_title=title,
+            graha_degrees=degrees,
+            graha_flags=flags,
+        ),
+        unsafe_allow_html=True,
+    )
+
+
+def bullet_list(items):
+    return "\n".join(f"- {i}" for i in items) if items else "_None_"
+
+
+kundli = st.session_state.get("kundli")
+if kundli:
+    chart = kundli["chart"]
+    lagna = chart["lagna"]
+    sun = chart["grahas"]["Surya (Sun)"]
+    moon = chart["grahas"]["Chandra (Moon)"]
+    flags = {k: v["flags"] for k, v in chart["planet_status"].items()}
+
+    st.divider()
+    st.subheader(f"🔮 South Indian Horoscope — {kundli['display_name']}")
+    st.caption(kundli["caption"])
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("🌅 Lagna", lagna["rasi"], format_dms(lagna["deg"]))
+    m2.metric("🌞 Surya (Sun)", sun["rasi"], format_dms(sun["deg"]))
+    m3.metric("🌙 Chandra (Moon)", moon["rasi"], format_dms(moon["deg"]))
+    m4.metric("✨ Janma Nakshatra", f"{moon['nakshatra']} P{moon['pada']}")
+
+    tab_charts, tab_vargas, tab_grahas, tab_yogas, tab_transit, tab_dasha = st.tabs(
+        [
+            "South Indian Charts",
+            "Shodashavarga (16 Charts)",
+            "Navagraha Table",
+            "Rajyogas",
+            "Transit (Gochar)",
+            "Vimshottari Dasha",
+        ]
+    )
+
+    with tab_charts:
+        c1, c2 = st.columns(2)
+        with c1:
+            render_chart(lagna["rasi"], chart["d1_placements"], "Rashi (D-1)", chart["d1_degrees"], flags)
+        with c2:
+            render_chart(lagna["d9_rasi"], chart["d9_placements"], "Navamsha (D-9)", flags=flags)
+
+        st.caption("Markers: (R) Retrograde • C Combust • V Vargottama • ↑ Exalted • ↓ Debilitated")
+
+        st.markdown("#### 🪐 Planet Status")
+        lists = chart["status_lists"]
+        s1, s2, s3, s4, s5 = st.columns(5)
+        for col, (key, icon) in zip(
+            (s1, s2, s3, s4, s5),
+            (("Retrograde", "🔄"), ("Combust", "🔥"), ("Vargottama", "⭐"), ("Exalted", "⬆️"), ("Debilitated", "⬇️")),
+        ):
+            with col:
+                st.markdown(f"**{icon} {key}**")
+                st.markdown(bullet_list(lists[key]))
+
+        c3, c4 = st.columns(2)
+        with c3:
+            render_chart(lagna["rasi"], chart["chalit_placements"], "Bhava Chalit (Sripati)")
+        with c4:
+            render_chart(lagna["d3_rasi"], chart["d3_placements"], "Drekkana (D-3)")
+
+        st.caption(
+            "Rashi (D-1) places planets strictly by 30° sign. "
+            "Navamsha (D-9) places planets by 3°20' Nakshatra Pada. "
+            "Bhava Chalit (Sripati) shows degree-based house shifts near sign boundaries."
+        )
+
+    with tab_vargas:
+        labels = [f"{code} — {nm}" for code, nm, _ in SHODASHAVARGA]
+        pick = st.multiselect(
+            "Charts to display",
+            options=labels,
+            default=labels[:4],
+            key="varga_pick",
+        )
+        picked = [lbl.split(" — ")[0] for lbl in pick]
+        for i in range(0, len(picked), 2):
+            cols = st.columns(2)
+            for col, code in zip(cols, picked[i : i + 2]):
+                vc = chart["varga_charts"][code]
+                nm = dict((c, n) for c, n, _ in SHODASHAVARGA)[code]
+                with col:
+                    render_chart(vc["lagna_rasi"], vc["placements"], f"{nm} ({code})")
+                    st.caption(f"{code}: {VARGA_SIGNIFICATION[code]}")
+        st.markdown("**All 16 vargas — sign of each graha**")
+        st.dataframe(chart["varga_table"], use_container_width=True, hide_index=True)
+
+    with tab_grahas:
+        st.dataframe(chart["table"], use_container_width=True, hide_index=True)
+
+    with tab_yogas:
+        if chart["yogas"]:
+            st.success(f"{len(chart['yogas'])} yoga(s) found in the Rashi (D-1) chart")
+            st.dataframe(pd.DataFrame(chart["yogas"]), use_container_width=True, hide_index=True)
+        else:
+            st.info("None of the checked yogas are present in this chart.")
+        with st.expander("Yogas checked"):
+            st.markdown(bullet_list(CHECKED_YOGAS))
+
+    with tab_transit:
+        t_date = st.date_input("Transit date", value=datetime.date.today(), key="transit_date")
+        if t_date == datetime.date.today():
+            when = datetime.datetime.now(datetime.timezone.utc)
+        else:
+            when = datetime.datetime.combine(t_date, datetime.time(12, 0), tzinfo=datetime.timezone.utc)
+        tr = calculate_transits(
+            when, lagna["rasi"], moon["rasi"], kundli["ayanamsa_mode"], kundli["node_mode"]
+        )
+        st.caption(f"Positions at {when.strftime('%Y-%m-%d %H:%M')} UTC, overlaid on the natal Lagna.")
+        sat_msg = f"**Saturn: {tr['saturn_status']}** (Saturn is in house {tr['saturn_from_moon']} from the natal Moon, {moon['rasi']})"
+        (st.warning if "Sade Sati" in tr["saturn_status"] and "No" not in tr["saturn_status"] else st.info)(sat_msg)
+        tc1, tc2 = st.columns(2)
+        with tc1:
+            render_chart(lagna["rasi"], chart["d1_placements"], "Natal Rashi (D-1)", chart["d1_degrees"])
+        with tc2:
+            render_chart(lagna["rasi"], tr["placements"], "Transit (Gochar)")
+        st.dataframe(tr["table"], use_container_width=True, hide_index=True)
+
+    with tab_dasha:
+        st.info(
+            f"Birth Mahadasha Lord: **{chart['dasha']['birth_lord']}** "
+            f"(~{chart['dasha']['remaining_pct']}% of current Nakshatra remaining at birth)"
+        )
+        st.dataframe(chart["dasha"]["table"], use_container_width=True, hide_index=True)
