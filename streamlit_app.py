@@ -20,7 +20,7 @@ if getattr(sys, "_vedic_engine_stamp", None) != _engine_stamp:
 
 from vedic_engine.constants import AYANAMSA_OPTIONS, NODE_MODE_OPTIONS
 from vedic_engine.ephemeris import calculate_vedic_chart, format_dms
-from vedic_engine.location import lookup_location_details
+from vedic_engine.location import format_coordinate, lookup_location_details, parse_coordinate
 from vedic_engine.south_indian_chart import build_south_indian_html
 from vedic_engine.transit import calculate_transits
 from vedic_engine.vargas import SHODASHAVARGA, VARGA_SIGNIFICATION
@@ -170,14 +170,18 @@ with st.form("birth_details_form"):
             )
         with o_col2:
             use_manual_coords = st.checkbox(
-                "Override Latitude / Longitude manually",
+                "Override Latitude / Longitude manually (match AstroSage exactly)",
                 value=False,
             )
             c_lat, c_lon = st.columns(2)
             with c_lat:
-                manual_lat = st.number_input("Latitude", value=12.9716, format="%.4f")
+                manual_lat_text = st.text_input(
+                    "Latitude", value="12N58", help="AstroSage style (13N06) or decimal (13.1)"
+                )
             with c_lon:
-                manual_lon = st.number_input("Longitude", value=77.5946, format="%.4f")
+                manual_lon_text = st.text_input(
+                    "Longitude", value="77E36", help="AstroSage style (77E13) or decimal (77.2167)"
+                )
 
     submitted = st.form_submit_button("Generate South Indian Horoscope", use_container_width=True)
 
@@ -187,6 +191,14 @@ if submitted:
         st.stop()
 
     display_name = name.strip() or "Family Member"
+
+    if use_manual_coords or not birth_city.strip():
+        try:
+            manual_lat = parse_coordinate(manual_lat_text, is_latitude=True)
+            manual_lon = parse_coordinate(manual_lon_text, is_latitude=False)
+        except ValueError as exc:
+            st.error(f"Invalid latitude/longitude: {exc}. Use a format like 13N06 / 77E13.")
+            st.stop()
 
     try:
         if birth_city.strip():
@@ -230,7 +242,10 @@ if submitted:
             "caption": (
                 f"DOB: {birth_date.isoformat()} • Time: {birth_time.strftime('%H:%M:%S')} "
                 f"({birth_time.strftime('%I:%M:%S %p')}) • {loc_address} • "
-                f"Lat {lat_val:.4f}, Lon {lon_val:.4f} • TZ: {tz_display} • "
+                f"Lat/Lon {format_coordinate(lat_val, True)}, {format_coordinate(lon_val, False)} "
+                f"({lat_val:.4f}, {lon_val:.4f})"
+                f"{' [manual]' if use_manual_coords else ' [from map lookup — may differ from AstroSage]'}"
+                f" • TZ: {tz_display} • "
                 f"UTC: {chart['utc_dt'].strftime('%Y-%m-%d %H:%M:%S')} • "
                 f"Ayanamsa: {format_dms(chart['ayanamsa_deg'])}"
             ),
