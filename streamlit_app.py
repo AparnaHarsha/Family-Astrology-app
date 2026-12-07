@@ -795,7 +795,7 @@ if kundli:
             show_html(html_table(ghatak_table(moon["rasi"]), "rose"))
         with g2:
             show_html(section_header_html("🍀 Favourable Points", "mint", "From the lord of the Rashi and the Lagna"))
-            show_html(html_table(favourable_table(moon["rasi"], lagna["rasi"]), "mint"))
+            show_html(html_table(favourable_table(moon["rasi"], lagna["rasi"], chart["local_dt"].year), "mint"))
         st.caption(
             "Ghatak: times and factors traditionally considered unfavourable for the native, from the Ghataka "
             "Chakra by Moon sign (texts differ slightly). Favourable points: number, day, gem, metal and colour "

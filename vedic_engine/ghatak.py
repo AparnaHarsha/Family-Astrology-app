@@ -56,7 +56,12 @@ def _short(p: str) -> str:
     return p.split("(")[-1].rstrip(")")
 
 
-def favourable_points(sign: str) -> dict:
+def _good_ages(number: int):
+    """Ages whose digits add up (repeatedly) to the lucky number, e.g. 8 -> 8, 17, 26, 35 ..."""
+    return [age for age in range(1, 91) if (age - 1) % 9 + 1 == number]
+
+
+def favourable_points(sign: str, birth_year: int | None = None) -> dict:
     lord = RASI_LORDS[sign]
     day, num, stone, sub, metal, colour, deity = _PLANET_INFO[lord]
     friends = [p for p in _ORDER if p != lord and natural_score(lord, p) > 0]
@@ -67,6 +72,10 @@ def favourable_points(sign: str) -> dict:
         "Lucky number": str(num),
         "Good numbers": ", ".join(str(_PLANET_INFO[p][1]) for p in friends) or "—",
         "Numbers to avoid": ", ".join(str(_PLANET_INFO[p][1]) for p in enemies) or "—",
+        "Good years (age)": ", ".join(str(a) for a in _good_ages(num)),
+        "Good years (calendar)": (
+            ", ".join(str(birth_year + a) for a in _good_ages(num)) if birth_year else "—"
+        ),
         "Lucky days": ", ".join([day] + [_PLANET_INFO[p][0] for p in friends]),
         "Good planets": ", ".join([_short(lord)] + [_short(p) for p in friends]),
         "Friendly signs": ", ".join(friendly_signs),
@@ -78,9 +87,9 @@ def favourable_points(sign: str) -> dict:
     }
 
 
-def favourable_table(moon_rasi: str, lagna_rasi: str) -> pd.DataFrame:
-    by_moon = favourable_points(moon_rasi)
-    by_lagna = favourable_points(lagna_rasi)
+def favourable_table(moon_rasi: str, lagna_rasi: str, birth_year: int | None = None) -> pd.DataFrame:
+    by_moon = favourable_points(moon_rasi, birth_year)
+    by_lagna = favourable_points(lagna_rasi, birth_year)
     return pd.DataFrame(
         [
             {"Point": k, f"By Rashi ({moon_rasi})": by_moon[k], f"By Lagna ({lagna_rasi})": by_lagna[k]}
