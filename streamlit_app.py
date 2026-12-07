@@ -292,6 +292,14 @@ if kundli:
         c1, c2 = st.columns(2)
         with c1:
             render_chart(lagna["rasi"], chart["d1_placements"], "Rashi (D-1)", chart["d1_degrees"], flags)
+            st.markdown("**Lagna & Planet Degrees (D-1)**")
+            st.dataframe(
+                chart["table"][
+                    ["Graha", "Rashi (D-1)", "Degree", "Nakshatra", "Nak Lord", "House", "Motion"]
+                ],
+                use_container_width=True,
+                hide_index=True,
+            )
         with c2:
             render_chart(lagna["d9_rasi"], chart["d9_placements"], "Navamsha (D-9)", flags=flags)
 
