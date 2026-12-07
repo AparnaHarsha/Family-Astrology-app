@@ -8,7 +8,7 @@ from timezonefinder import TimezoneFinder
 
 # Configure Swiss Ephemeris to use Vedic Sidereal mode (Lahiri Ayanamsa)
 swe.set_sid_mode(swe.SIDM_LAHIRI)
-SIDEREAL_FLAGS = swe.SEFLG_SIDEREAL | swe.SEFLG_SPEED
+SIDEREAL_FLAGS = swe.FLG_SIDEREAL | swe.FLG_SPEED
 
 st.set_page_config(
     page_title="Family Vedic Astrology Engine",
@@ -75,6 +75,14 @@ def resolve_location(city_query: str):
     }
 
 
+def calc_planet_sidereal(jd_ut: float, planet_id: int):
+    res = swe.calc_ut(jd_ut, planet_id, SIDEREAL_FLAGS)
+    xx = res[0]
+    lon_deg = float(xx[0]) % 360.0
+    speed_deg = float(xx[3]) if len(xx) > 3 else 0.0
+    return lon_deg, speed_deg
+
+
 def calculate_vedic_chart(
     birth_date: datetime.date,
     birth_time: datetime.time,
@@ -89,8 +97,8 @@ def calculate_vedic_chart(
     decimal_hour = utc_dt.hour + utc_dt.minute / 60.0 + utc_dt.second / 3600.0
     jd_ut = swe.julday(utc_dt.year, utc_dt.month, utc_dt.day, decimal_hour)
 
-    # Lagna / Ascendant (Whole Sign or Placidus cusps; ascmc[0] is Ascendant longitude)
-    _, ascmc = swe.houses_ex(jd_ut, lat, lon, b"P", flags=swe.SEFLG_SIDEREAL)
+    # Lagna / Ascendant
+    _, ascmc = swe.houses_ex(jd_ut, lat, lon, b"P", flags=swe.FLG_SIDEREAL)
     lagna_deg_total = float(ascmc[0]) % 360.0
     lagna_rasi, lagna_deg = degrees_to_rasi(lagna_deg_total)
 
@@ -98,10 +106,7 @@ def calculate_vedic_chart(
     graha_map = {}
 
     for label, planet_id in GRAHAS:
-        # swe.calc_ut returns (xx, retflag) where xx[0] = lon, xx[3] = speed in lon
-        xx, _ = swe.calc_ut(jd_ut, planet_id, SIDEREAL_FLAGS)
-        lon_deg = float(xx[0]) % 360.0
-        speed_deg = float(xx[3])
+        lon_deg, speed_deg = calc_planet_sidereal(jd_ut, planet_id)
         rasi, deg_in_rasi = degrees_to_rasi(lon_deg)
 
         if planet_id == swe.MEAN_NODE:
@@ -122,8 +127,8 @@ def calculate_vedic_chart(
         )
 
     # Ketu is always 180 degrees opposite Rahu
-    rahu_xx, _ = swe.calc_ut(jd_ut, swe.MEAN_NODE, SIDEREAL_FLAGS)
-    ketu_lon = (float(rahu_xx[0]) + 180.0) % 360.0
+    rahu_lon, _ = calc_planet_sidereal(jd_ut, swe.MEAN_NODE)
+    ketu_lon = (rahu_lon + 180.0) % 360.0
     ketu_rasi, ketu_deg_in_rasi = degrees_to_rasi(ketu_lon)
     graha_map["Ketu (South Node)"] = (ketu_rasi, ketu_deg_in_rasi, "Retrograde (Node)")
     graha_rows.append(
