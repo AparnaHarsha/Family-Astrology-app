@@ -11,6 +11,7 @@ from .dasha import compute_vimshottari_overview
 from .divisions import get_drekkana_rasi, get_navamsha_rasi, get_rasi_from_longitude
 from .nakshatra import get_nakshatra_details
 from .planet_status import compute_planet_status
+from .swe_lock import with_swe_lock
 from .vargas import compute_shodashavarga
 from .yogas import detect_yogas
 
@@ -86,6 +87,7 @@ def _get_chalit_house(planet_lon: float, sandhis: list[float]) -> int:
     return 1
 
 
+@with_swe_lock
 def calculate_vedic_chart(
     birth_date: datetime.date,
     birth_time: datetime.time,

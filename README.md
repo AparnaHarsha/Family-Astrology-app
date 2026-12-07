@@ -20,9 +20,14 @@ Modular Streamlit + Swiss Ephemeris (`pysweph`) South Indian horoscope applicati
   - `transit.py`: Gochar positions from natal Lagna and Moon, Sade Sati status
   - `panchang.py`: Janma Panchang (Tithi, Vara, Nakshatra, Yoga, Karana, sunrise/sunset)
   - `html_tables.py`: Colour themes and themed HTML tables, headers and cards
+  - `swe_lock.py`: One lock around Swiss Ephemeris so concurrent sessions do not mix ayanamsa settings
   - `ashtakavarga.py`: Bhinnashtakavarga, Sarvashtakavarga and Prastharashtakavarga (BPHS bindu tables)
   - `jaimini.py`: Chara Karakas, Karakamsha and Swamsha charts
   - `friendship.py`: Natural, temporal and five-fold combined planetary friendship
   - `kp.py`: KP sign lord, star lord, sub lord and sub-sub lord
   - `shadbala.py`: Shadbala six-fold strength, Ishta and Kashta Phala
   - `ghatak.py`: Ghataka Chakra and Favourable points
+
+## Tests
+`pytest` runs engine checks against a reference chart (18 Jan 1980, 18:40, Bangalore Rural) and a headless run of the whole app.
+GitHub Actions runs them on every push to `main` (`.github/workflows/tests.yml`).

@@ -8,6 +8,7 @@ import swisseph as swe
 from .constants import BASE_GRAHAS, RASIS
 from .divisions import get_rasi_from_longitude
 from .nakshatra import get_nakshatra_details
+from .swe_lock import with_swe_lock
 
 SIDEREAL_FLAGS = swe.FLG_SIDEREAL | swe.FLG_SPEED
 
@@ -32,6 +33,7 @@ def saturn_phase(house_from_moon: int) -> str:
     }.get(house_from_moon, "No Sade Sati")
 
 
+@with_swe_lock
 def calculate_transits(
     when_utc: datetime.datetime,
     natal_lagna_rasi: str,

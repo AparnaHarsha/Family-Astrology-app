@@ -22,7 +22,7 @@ if getattr(sys, "_vedic_engine_stamp", None) != _engine_stamp:
 
 from vedic_engine.constants import AYANAMSA_OPTIONS, NODE_MODE_OPTIONS
 from vedic_engine.ephemeris import calculate_vedic_chart, format_dms
-from vedic_engine.location import format_coordinate, lookup_location_details, parse_coordinate
+from vedic_engine.location import format_coordinate, lookup_location_details, parse_coordinate, timezone_for
 from vedic_engine.south_indian_chart import (
     build_degree_grid_html,
     build_south_indian_html,
@@ -277,8 +277,8 @@ with st.form("birth_details_form"):
         o_col1, o_col2 = st.columns(2)
         with o_col1:
             use_manual_tz = st.checkbox(
-                "Override UTC Offset manually (e.g., for pre-1947 IST / DST)",
-                value=True,
+                "Override UTC Offset manually (leave unticked: the time zone, including India's 1942-45 war time, is found automatically)",
+                value=False,
             )
             manual_utc_offset = st.number_input(
                 "UTC Offset (hours, e.g., 5.5 for IST +05:30)",
@@ -305,41 +305,43 @@ with st.form("birth_details_form"):
     submitted = st.form_submit_button("Generate South Indian Horoscope", use_container_width=True)
 
 if submitted:
-    if not birth_city.strip() and not (use_manual_coords and use_manual_tz):
-        st.warning("Please enter a city and country of birth.")
-        st.stop()
-
     display_name = name.strip() or "Family Member"
+    city = birth_city.strip()
 
-    if use_manual_coords or not birth_city.strip():
+    if use_manual_coords:
+        # Exact coordinates were typed in: no map lookup needed.
         try:
-            manual_lat = parse_coordinate(manual_lat_text, is_latitude=True)
-            manual_lon = parse_coordinate(manual_lon_text, is_latitude=False)
+            lat_val = parse_coordinate(manual_lat_text, is_latitude=True)
+            lon_val = parse_coordinate(manual_lon_text, is_latitude=False)
         except ValueError as exc:
             st.error(f"Invalid latitude/longitude: {exc}. Use a format like 13N06 / 77E13.")
             st.stop()
+        loc_address = city or "Custom Coordinates"
+    else:
+        if not city:
+            st.warning("Please enter a city and country of birth, or tick the manual latitude/longitude option.")
+            st.stop()
+        try:
+            loc = cached_location(city)
+        except Exception as exc:
+            st.error(
+                f"The map lookup service did not respond ({exc}). Please try again, or tick "
+                "'Override Latitude / Longitude manually' and type the coordinates."
+            )
+            st.stop()
+        if not loc:
+            st.error("City not found. Please check the spelling and try again.")
+            st.stop()
+        lat_val, lon_val, loc_address = loc["lat"], loc["lon"], loc["address"]
+
+    # The time zone name comes from the coordinates (offline). It includes historical changes,
+    # e.g. India used UTC+06:30 during 1942-45.
+    tz_name = timezone_for(lat_val, lon_val)
+    if not use_manual_tz and not tz_name:
+        st.error("Could not determine a time zone for those coordinates. Please set the UTC offset manually.")
+        st.stop()
 
     try:
-        if birth_city.strip():
-            loc = cached_location(birth_city)
-            if not loc:
-                st.error("City not found. Please check the spelling and try again.")
-                st.stop()
-            lat_val = float(manual_lat) if use_manual_coords else loc["lat"]
-            lon_val = float(manual_lon) if use_manual_coords else loc["lon"]
-            tz_name = loc["timezone"] or "UTC"
-            loc_address = loc["address"]
-        else:
-            loc = None
-            lat_val = float(manual_lat)
-            lon_val = float(manual_lon)
-            tz_name = "UTC"
-            loc_address = "Custom Coordinates"
-
-        if not use_manual_tz and not (loc and loc.get("timezone")):
-            st.error("Could not determine a timezone for those coordinates.")
-            st.stop()
-
         # Keep the result so widgets below (varga picker, transit date) can rerun without losing it.
         st.session_state.kundli = build_kundli(
             {
@@ -351,7 +353,7 @@ if submitted:
                 "lat": lat_val,
                 "lon": lon_val,
                 "coords_source": "manual" if use_manual_coords else "map lookup",
-                "tz_name": tz_name,
+                "tz_name": tz_name or "UTC",
                 "use_manual_tz": bool(use_manual_tz),
                 "utc_offset_hours": float(manual_utc_offset),
                 "ayanamsa": ayanamsa_label,
@@ -556,7 +558,9 @@ if kundli:
         if t_date == datetime.date.today():
             when = datetime.datetime.now(datetime.timezone.utc)
         else:
-            when = datetime.datetime.combine(t_date, datetime.time(12, 0), tzinfo=datetime.timezone.utc)
+            # Local noon in the birth time zone, converted to UTC
+            when = datetime.datetime.combine(t_date, datetime.time(12, 0), tzinfo=chart["local_dt"].tzinfo)
+            when = when.astimezone(datetime.timezone.utc)
         tr = calculate_transits(
             when, lagna["rasi"], moon["rasi"], kundli["ayanamsa_mode"], kundli["node_mode"]
         )

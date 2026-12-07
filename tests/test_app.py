@@ -1,0 +1,29 @@
+"""Run the whole Streamlit app headless: generate a chart and render every tab."""
+
+import datetime
+
+from streamlit.testing.v1 import AppTest
+
+
+def _generate(at):
+    button = next(b for b in at.button if b.label.startswith("Generate"))
+    return button.click().run()
+
+
+def test_app_generates_and_renders_all_tabs():
+    at = AppTest.from_file("streamlit_app.py", default_timeout=120).run()
+    assert not at.exception
+
+    at.number_input(key="birth_year").set_value(1980)
+    at.selectbox(key="birth_month").set_value(1)
+    at.number_input(key="birth_day").set_value(18)
+    at.time_input[0].set_value(datetime.time(18, 40))
+    at = _generate(at)
+
+    assert not at.exception, at.exception
+    assert not at.error, [e.value for e in at.error]
+    kundli = at.session_state["kundli"]
+    chart = kundli["chart"]
+    assert chart["lagna"]["rasi"] == "Karka"
+    assert chart["utc_offset_str"] == "UTC+05:30"  # found automatically, no manual offset
+    assert len(at.tabs) >= 14

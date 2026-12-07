@@ -1,0 +1,165 @@
+"""Engine checks against a reference chart: 18 Jan 1980, 18:40, Bangalore Rural (13N06, 77E13), UTC+5:30, Lahiri."""
+
+import datetime
+
+import pytest
+import swisseph as swe
+
+from vedic_engine.ashtakavarga import PLANETS, compute_ashtakavarga
+from vedic_engine.constants import AYANAMSA_OPTIONS
+from vedic_engine.dasha import compute_vimshottari_periods, running_path
+from vedic_engine.ephemeris import calculate_vedic_chart
+from vedic_engine.friendship import friendship_tables
+from vedic_engine.ghatak import ghatak_table, numerology_points
+from vedic_engine.jaimini import compute_karakamsha
+from vedic_engine.kp import kp_lords
+from vedic_engine.location import format_coordinate, parse_coordinate, timezone_for
+from vedic_engine.shadbala import compute_shadbala
+from vedic_engine.transit import calculate_transits
+
+LAT = parse_coordinate("13N06", True)
+LON = parse_coordinate("77E13", False)
+
+
+@pytest.fixture(scope="module")
+def chart():
+    return calculate_vedic_chart(
+        birth_date=datetime.date(1980, 1, 18),
+        birth_time=datetime.time(18, 40),
+        lat=LAT,
+        lon=LON,
+        tz_name="Asia/Kolkata",
+        ayanamsa_mode=swe.SIDM_LAHIRI,
+        node_mode=swe.MEAN_NODE,
+        utc_offset_hours=5.5,
+    )
+
+
+def dms(d, m, s):
+    return d + m / 60 + s / 3600
+
+
+# Values the app showed for this chart (checked against AstroSage: all within 3').
+REFERENCE = {
+    "Surya (Sun)": ("Makara", dms(4, 1, 13)),
+    "Chandra (Moon)": ("Makara", dms(12, 57, 5)),
+    "Mangala (Mars)": ("Simha", dms(21, 44, 12)),
+    "Budha (Mercury)": ("Makara", dms(2, 11, 6)),
+    "Guru (Jupiter)": ("Simha", dms(15, 49, 49)),
+    "Shukra (Venus)": ("Kumbha", dms(9, 21, 9)),
+    "Shani (Saturn)": ("Kanya", dms(3, 19, 14)),
+    "Rahu (North Node)": ("Simha", dms(7, 23, 27)),
+    "Ketu (South Node)": ("Kumbha", dms(7, 23, 27)),
+}
+TOLERANCE = 1 / 60  # one arc-minute
+
+
+def test_lagna(chart):
+    assert chart["lagna"]["rasi"] == "Karka"
+    assert abs(chart["lagna"]["deg"] - dms(10, 34, 32)) < TOLERANCE
+
+
+@pytest.mark.parametrize("planet", list(REFERENCE))
+def test_planet_positions(chart, planet):
+    rasi, deg = REFERENCE[planet]
+    g = chart["grahas"][planet]
+    assert g["rasi"] == rasi
+    assert abs(g["deg"] - deg) < TOLERANCE
+
+
+def test_retrograde_and_combust(chart):
+    assert chart["grahas"]["Mangala (Mars)"]["is_retro"]
+    assert chart["grahas"]["Guru (Jupiter)"]["is_retro"]
+    assert chart["grahas"]["Shani (Saturn)"]["is_retro"]
+    assert "C" in chart["planet_status"]["Chandra (Moon)"]["flags"]
+
+
+def test_all_sixteen_vargas(chart):
+    assert len(chart["varga_charts"]) == 16
+    assert chart["varga_charts"]["D-1"]["lagna_rasi"] == "Karka"
+
+
+def test_ashtakavarga_totals(chart):
+    av = compute_ashtakavarga(chart["grahas"], chart["lagna"]["rasi"])
+    expected = [48, 49, 39, 54, 56, 52, 39]
+    assert [sum(av["bav"][p]) for p in PLANETS] == expected
+    assert sum(av["sav"]) == 337
+
+
+def test_karakamsha(chart):
+    jk = compute_karakamsha(chart["grahas"], chart["d1_placements"], chart["d9_placements"])
+    assert jk["atmakaraka"] == "Mangala (Mars)"
+    assert jk["karakamsha_rasi"] == "Tula"
+
+
+def test_dasha(chart):
+    periods = compute_vimshottari_periods(chart["grahas"]["Chandra (Moon)"]["lon"], chart["local_dt"])
+    assert periods[0]["lord"] == "Moon"
+    assert len(periods) == 9 and all(len(md["subs"]) == 9 for md in periods)
+    total_years = (periods[-1]["end"] - periods[0]["start"]).days / 365.2425
+    assert abs(total_years - 120) < 0.01
+    balance = (periods[0]["end"] - chart["local_dt"]).days / 365.2425
+    assert 7.6 < balance < 8.0  # about 7 years 9 months
+    path = running_path(periods, chart["local_dt"] + datetime.timedelta(days=1))
+    assert [p["lord"] for p in path][0] == "Moon" and len(path) == 3
+
+
+def test_kp_moon(chart):
+    lords = kp_lords(chart["grahas"]["Chandra (Moon)"]["lon"])
+    assert (lords["Sign Lord"], lords["Star Lord"], lords["Sub Lord"], lords["Sub-Sub Lord"]) == (
+        "Saturn",
+        "Moon",
+        "Rahu",
+        "Mercury",
+    )
+
+
+def test_friendship_shapes(chart):
+    ft = friendship_tables(chart["grahas"])
+    for df in ft.values():
+        assert df.shape == (7, 8)
+
+
+def test_shadbala(chart):
+    sb = compute_shadbala(chart, LAT, LON)
+    ranks = {p: r["rank"] for p, r in sb["planets"].items()}
+    assert sorted(ranks.values()) == list(range(1, 8))
+    assert sb["context"]["hora_lord"] == "Mangala (Mars)"
+
+
+def test_ghatak_and_numerology():
+    rows = dict(ghatak_table("Makara").values.tolist())
+    assert rows["Bad Yoga"] == "Ganda" and rows["Bad Rasi"] == "Simha"
+    assert rows["Bad Planets"] == "Sun, Moon, Mars"
+    num = numerology_points(datetime.date(1980, 1, 18))
+    assert num["Lucky number (destiny)"].startswith("1 ")
+    assert num["Good numbers"] == "1, 2, 3, 9"
+    assert num["Good years (age)"] == "18, 27, 36, 45, 54"
+
+
+def test_transit_runs():
+    tr = calculate_transits(
+        datetime.datetime(2026, 1, 1, 6, 30, tzinfo=datetime.timezone.utc),
+        "Karka",
+        "Makara",
+        AYANAMSA_OPTIONS[next(iter(AYANAMSA_OPTIONS))],
+        swe.MEAN_NODE,
+    )
+    assert 1 <= tr["saturn_from_moon"] <= 12
+
+
+def test_coordinates_round_trip():
+    assert format_coordinate(LAT, True) == "13N06"
+    assert format_coordinate(LON, False) == "77E13"
+    with pytest.raises(ValueError):
+        parse_coordinate("13E06", True)
+
+
+def test_india_war_time_zone():
+    """India used UTC+06:30 from 1942 to 1945; the automatic time zone must know this."""
+    assert timezone_for(LAT, LON) == "Asia/Kolkata"
+    kw = dict(birth_time=datetime.time(12, 0), lat=LAT, lon=LON, tz_name="Asia/Kolkata")
+    war = calculate_vedic_chart(birth_date=datetime.date(1943, 6, 1), **kw)
+    peace = calculate_vedic_chart(birth_date=datetime.date(1950, 6, 1), **kw)
+    assert war["utc_offset_str"] == "UTC+06:30"
+    assert peace["utc_offset_str"] == "UTC+05:30"

@@ -21,6 +21,7 @@ from .friendship import natural_score
 from .panchang import _sun_event
 from .planet_status import DEBILITATION, MOOLATRIKONA, OWN_SIGNS
 from .vargas import varga_sign_index
+from .swe_lock import with_swe_lock
 
 SUN = "Surya (Sun)"
 MOON = "Chandra (Moon)"
@@ -327,6 +328,7 @@ def drik_bala(planet, lons, sun_lon, moon_lon):
 # --------------------------------------------------------------------------- Total
 
 
+@with_swe_lock
 def compute_shadbala(chart: dict, lat: float, lon: float):
     grahas = chart["grahas"]
     lons = {p: float(grahas[p]["lon"]) for p in PLANETS}

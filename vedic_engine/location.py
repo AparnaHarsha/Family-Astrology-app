@@ -62,3 +62,8 @@ def lookup_location_details(city_query: str):
         "lon": float(location.longitude),
         "timezone": tz_name,
     }
+
+
+def timezone_for(lat: float, lon: float):
+    """Time zone name (e.g. 'Asia/Kolkata') for coordinates. Works offline."""
+    return _TF.timezone_at(lng=float(lon), lat=float(lat))
