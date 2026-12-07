@@ -32,7 +32,7 @@ def get_rasi_details(total_degrees):
 
 with st.form("birth_details_form"):
     name = st.text_input("Family Member Name")
-    birth_date = st.date_input("Date of Birth", datetime.date(1995, 1, 1))
+    birth_date = st.date_input("Date of Birth", datetime.date(1800, 1, 1))
     birth_time = st.time_input("Exact Time of Birth", datetime.time(12, 0))
     birth_city = st.text_input("City & Country of Birth (e.g., Bengaluru, India)")
     submitted = st.form_submit_button("Generate Full Vedic Chart")
