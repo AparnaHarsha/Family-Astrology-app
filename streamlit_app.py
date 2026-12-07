@@ -1,4 +1,5 @@
 import datetime
+import pandas as pd
 import pytz
 import streamlit as st
 import swisseph as swe
@@ -7,6 +8,7 @@ from timezonefinder import TimezoneFinder
 
 # Configure Swiss Ephemeris to use Vedic Sidereal mode (Lahiri Ayanamsa)
 swe.set_sid_mode(swe.SIDM_LAHIRI)
+SIDEREAL_FLAGS = swe.SEFLG_SIDEREAL | swe.SEFLG_SPEED
 
 st.set_page_config(
     page_title="Family Vedic Astrology Engine",
@@ -29,15 +31,33 @@ RASIS = [
     "Meena (Pisces)",
 ]
 
+GRAHAS = [
+    ("Surya (Sun)", swe.SUN),
+    ("Chandra (Moon)", swe.MOON),
+    ("Mangala (Mars)", swe.MARS),
+    ("Budha (Mercury)", swe.MERCURY),
+    ("Guru (Jupiter)", swe.JUPITER),
+    ("Shukra (Venus)", swe.VENUS),
+    ("Shani (Saturn)", swe.SATURN),
+    ("Rahu (North Node)", swe.MEAN_NODE),
+]
+
 TF = TimezoneFinder()
 
 
-def get_rasi_details(total_degrees):
-    deg = total_degrees[0] if isinstance(total_degrees, (list, tuple)) else total_degrees
-    deg = float(deg) % 360.0
+def degrees_to_rasi(total_degrees: float):
+    deg = float(total_degrees) % 360.0
     rasi_index = max(0, min(11, int(deg // 30)))
-    exact_degree = deg % 30.0
-    return RASIS[rasi_index], exact_degree
+    exact_deg = deg % 30.0
+    return RASIS[rasi_index], exact_deg
+
+
+def format_dms(deg_in_rasi: float) -> str:
+    d = int(deg_in_rasi)
+    rem_minutes = (deg_in_rasi - d) * 60.0
+    m = int(rem_minutes)
+    s = (rem_minutes - m) * 60.0
+    return f"{d:02d}°{m:02d}'{s:04.1f}\""
 
 
 @st.cache_data(show_spinner=False)
@@ -55,7 +75,7 @@ def resolve_location(city_query: str):
     }
 
 
-def calculate_vedic_positions(
+def calculate_vedic_chart(
     birth_date: datetime.date,
     birth_time: datetime.time,
     lat: float,
@@ -67,23 +87,65 @@ def calculate_vedic_positions(
     utc_dt = local_dt.astimezone(pytz.utc)
 
     decimal_hour = utc_dt.hour + utc_dt.minute / 60.0 + utc_dt.second / 3600.0
-    julian_day_utc = swe.julday(utc_dt.year, utc_dt.month, utc_dt.day, decimal_hour)
+    jd_ut = swe.julday(utc_dt.year, utc_dt.month, utc_dt.day, decimal_hour)
 
-    sun_data, _ = swe.calc_ut(julian_day_utc, swe.SUN, swe.SEFLG_SIDEREAL)
-    moon_data, _ = swe.calc_ut(julian_day_utc, swe.MOON, swe.SEFLG_SIDEREAL)
-    _, ascmc = swe.houses_ex(julian_day_utc, lat, lon, b"P", flags=swe.SEFLG_SIDEREAL)
+    # Lagna / Ascendant (Whole Sign or Placidus cusps; ascmc[0] is Ascendant longitude)
+    _, ascmc = swe.houses_ex(jd_ut, lat, lon, b"P", flags=swe.SEFLG_SIDEREAL)
+    lagna_deg_total = float(ascmc[0]) % 360.0
+    lagna_rasi, lagna_deg = degrees_to_rasi(lagna_deg_total)
+
+    graha_rows = []
+    graha_map = {}
+
+    for label, planet_id in GRAHAS:
+        # swe.calc_ut returns (xx, retflag) where xx[0] = lon, xx[3] = speed in lon
+        xx, _ = swe.calc_ut(jd_ut, planet_id, SIDEREAL_FLAGS)
+        lon_deg = float(xx[0]) % 360.0
+        speed_deg = float(xx[3])
+        rasi, deg_in_rasi = degrees_to_rasi(lon_deg)
+
+        if planet_id == swe.MEAN_NODE:
+            motion = "Retrograde (Node)"
+        elif planet_id in (swe.SUN, swe.MOON):
+            motion = "Direct"
+        else:
+            motion = "Retrograde (R)" if speed_deg < 0 else "Direct"
+
+        graha_map[label] = (rasi, deg_in_rasi, motion)
+        graha_rows.append(
+            {
+                "Graha": label,
+                "Rashi": rasi,
+                "Degree": format_dms(deg_in_rasi),
+                "Motion": motion,
+            }
+        )
+
+    # Ketu is always 180 degrees opposite Rahu
+    rahu_xx, _ = swe.calc_ut(jd_ut, swe.MEAN_NODE, SIDEREAL_FLAGS)
+    ketu_lon = (float(rahu_xx[0]) + 180.0) % 360.0
+    ketu_rasi, ketu_deg_in_rasi = degrees_to_rasi(ketu_lon)
+    graha_map["Ketu (South Node)"] = (ketu_rasi, ketu_deg_in_rasi, "Retrograde (Node)")
+    graha_rows.append(
+        {
+            "Graha": "Ketu (South Node)",
+            "Rashi": ketu_rasi,
+            "Degree": format_dms(ketu_deg_in_rasi),
+            "Motion": "Retrograde (Node)",
+        }
+    )
 
     return {
         "utc_dt": utc_dt,
-        "julian_day_utc": julian_day_utc,
-        "lagna": get_rasi_details(ascmc),
-        "sun": get_rasi_details(sun_data),
-        "moon": get_rasi_details(moon_data),
+        "jd_ut": jd_ut,
+        "lagna": (lagna_rasi, lagna_deg),
+        "grahas": graha_map,
+        "table": pd.DataFrame(graha_rows),
     }
 
 
 st.title("🕉️ Family Vedic Astrology Engine")
-st.caption("Sidereal Lahiri calculations • Standard 1900–2100 calendar")
+st.caption("Sidereal Lahiri calculations • 1900–2100 calendar • Lagna & 9 Grahas")
 
 with st.form("birth_details_form"):
     name = st.text_input("Family Member Name", placeholder="e.g., Harsha")
@@ -91,7 +153,7 @@ with st.form("birth_details_form"):
     with col1:
         birth_date = st.date_input(
             "Date of Birth",
-            value=datetime.date(1990, 1, 1),
+            value=datetime.date(1900, 1, 1),
             min_value=datetime.date(1900, 1, 1),
             max_value=datetime.date(2100, 12, 31),
         )
@@ -120,7 +182,7 @@ if submitted:
             st.error("Could not determine a timezone for those coordinates.")
             st.stop()
 
-        results = calculate_vedic_positions(
+        chart = calculate_vedic_chart(
             birth_date=birth_date,
             birth_time=birth_time,
             lat=loc["lat"],
@@ -129,20 +191,23 @@ if submitted:
         )
 
         st.divider()
-        st.subheader(f"🔮 Vedic Results for {display_name}")
+        st.subheader(f"🔮 Vedic Chart for {display_name}")
         st.caption(
             f"{loc['address']} • Lat {loc['lat']:.4f}, Lon {loc['lon']:.4f} • "
-            f"TZ: {loc['timezone']} • UTC: {results['utc_dt'].strftime('%Y-%m-%d %H:%M')}"
+            f"TZ: {loc['timezone']} • UTC: {chart['utc_dt'].strftime('%Y-%m-%d %H:%M')}"
         )
 
-        lagna_rasi, lagna_deg = results["lagna"]
-        sun_rasi, sun_deg = results["sun"]
-        moon_rasi, moon_deg = results["moon"]
+        lagna_rasi, lagna_deg = chart["lagna"]
+        sun_rasi, sun_deg, _ = chart["grahas"]["Surya (Sun)"]
+        moon_rasi, moon_deg, _ = chart["grahas"]["Chandra (Moon)"]
 
         m1, m2, m3 = st.columns(3)
-        m1.metric("🌅 Lagna (Ascendant)", lagna_rasi, f"{lagna_deg:.2f}°")
-        m2.metric("🌞 Vedic Sun", sun_rasi, f"{sun_deg:.2f}°")
-        m3.metric("🌙 Vedic Moon", moon_rasi, f"{moon_deg:.2f}°")
+        m1.metric("🌅 Lagna", lagna_rasi, format_dms(lagna_deg))
+        m2.metric("🌞 Surya (Sun)", sun_rasi, format_dms(sun_deg))
+        m3.metric("🌙 Chandra (Moon)", moon_rasi, format_dms(moon_deg))
+
+        st.markdown("### 🪐 Navagraha (9 Grahas) Positions")
+        st.dataframe(chart["table"], use_container_width=True, hide_index=True)
 
     except Exception as exc:
         st.error(f"An error occurred while generating the chart: {exc}")
