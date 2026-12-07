@@ -322,7 +322,7 @@ def calculate_vedic_chart(
         local_dt=local_dt,
     )
 
-    # Outer planets (shown in the degree grid only, as on AstroSage)
+    # Outer planets (shown in the degree grid only)
     outer_planets = {}
     for label, pid in (("Uranus", swe.URANUS), ("Neptune", swe.NEPTUNE), ("Pluto", swe.PLUTO)):
         o_lon, o_speed = _calc_planet_lon_speed(jd_ut, pid)

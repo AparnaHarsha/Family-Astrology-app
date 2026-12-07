@@ -10,7 +10,7 @@ _TF = TimezoneFinder()
 
 def parse_coordinate(text: str, is_latitude: bool) -> float:
     """
-    Parse AstroSage-style or decimal coordinates into signed decimal degrees.
+    Parse degrees-minutes (13N06) or decimal coordinates into signed decimal degrees.
     Accepts e.g. "13N06", "13N6", "77E13", "13°06'N", "13 06 N", "13.1", "-77.2167".
     """
     raw = str(text).strip().upper()
@@ -43,7 +43,7 @@ def parse_coordinate(text: str, is_latitude: bool) -> float:
 
 
 def format_coordinate(value: float, is_latitude: bool) -> str:
-    """Format decimal degrees AstroSage-style, e.g. 13.1 -> 13N06."""
+    """Format decimal degrees as degrees-minutes, e.g. 13.1 -> 13N06."""
     hemi = ("N" if value >= 0 else "S") if is_latitude else ("E" if value >= 0 else "W")
     total_min = int(round(abs(value) * 60))
     d, m = divmod(total_min, 60)

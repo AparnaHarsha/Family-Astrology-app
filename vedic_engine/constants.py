@@ -73,14 +73,14 @@ GRAHAS = [
 BASE_GRAHAS = GRAHAS[:-1]
 
 AYANAMSA_OPTIONS = {
-    "Lahiri / Chitrapaksha (AstroSage Default)": swe.SIDM_LAHIRI,
+    "Lahiri / Chitrapaksha (Default)": swe.SIDM_LAHIRI,
     "True Chitrapaksha": swe.SIDM_TRUE_CITRA,
     "KP (Krishnamurti)": swe.SIDM_KRISHNAMURTI,
     "B.V. Raman": swe.SIDM_RAMAN,
 }
 
 NODE_MODE_OPTIONS = {
-    "Mean Node (AstroSage Default)": swe.MEAN_NODE,
+    "Mean Node (Default)": swe.MEAN_NODE,
     "True Node": swe.TRUE_NODE,
 }
 

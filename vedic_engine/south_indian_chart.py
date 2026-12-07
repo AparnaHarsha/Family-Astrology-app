@@ -3,7 +3,7 @@
 from .constants import GRAHA_SHORT, RASIS, RASI_ENGLISH, SOUTH_INDIAN_GRID
 from .html_tables import CHART_THEMES
 
-# AstroSage-style status symbols (retrograde "*" is added from the is_retro flag)
+# Status symbols (retrograde "*" is added from the is_retro flag)
 FLAG_SYMBOLS = {"C": "^", "V": "□", "↑": "↑", "↓": "↓"}
 
 # Colour per body for the degree grid
@@ -54,7 +54,7 @@ def build_status_legend_html() -> str:
 
 
 def build_degree_grid_html(lagna: dict, grahas: dict, outer_planets: dict, graha_flags: dict) -> str:
-    """AstroSage-style 3-column grid: short name + degree within sign + sign, with status symbols."""
+    """3-column degree grid: short name + degree within sign + sign, with status symbols."""
     bodies = [("Lagna (Ascendant)", "La", lagna["rasi"], lagna["deg"], False,
                ["V"] if lagna.get("d9_rasi") == lagna["rasi"] else [])]
     for label, g in grahas.items():

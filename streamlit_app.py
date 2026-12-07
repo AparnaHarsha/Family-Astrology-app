@@ -91,7 +91,7 @@ def shift_years(delta: int):
     )
 
 
-# Default test location (AstroSage atlas values for Bangalore Rural, Karnataka).
+# Default location: Bangalore Rural, Karnataka (atlas coordinates 13N06, 77E13, IST).
 DEFAULT_CITY = "Bangalore Rural, Karnataka, India"
 DEFAULT_LAT = "13N06"
 DEFAULT_LON = "77E13"
@@ -127,7 +127,7 @@ def build_kundli(inp: dict) -> dict:
         else f"{inp.get('tz_name') or 'UTC'} ({chart['utc_offset_str']})"
     )
     source = inp.get("coords_source", "manual")
-    source_note = " [manual]" if source == "manual" else " [from map lookup — may differ from AstroSage]"
+    source_note = " [manual]" if source == "manual" else " [from map lookup — approximate; use manual coordinates for exact values]"
     return {
         "chart": chart,
         "display_name": inp.get("name") or "Family Member",
@@ -237,7 +237,7 @@ with st.form("birth_details_form"):
         placeholder="e.g., Bengaluru, India",
     )
 
-    with st.expander("⚙️ AstroSage / Calculation Settings"):
+    with st.expander("⚙️ Family Astrology Settings"):
         s_col1, s_col2 = st.columns(2)
         with s_col1:
             ayanamsa_label = st.selectbox(
@@ -267,17 +267,17 @@ with st.form("birth_details_form"):
             )
         with o_col2:
             use_manual_coords = st.checkbox(
-                "Override Latitude / Longitude manually (match AstroSage exactly)",
+                "Override Latitude / Longitude manually (exact atlas values)",
                 value=True,
             )
             c_lat, c_lon = st.columns(2)
             with c_lat:
                 manual_lat_text = st.text_input(
-                    "Latitude", value=DEFAULT_LAT, help="AstroSage style (13N06) or decimal (13.1)"
+                    "Latitude", value=DEFAULT_LAT, help="Degrees-minutes (13N06) or decimal (13.1)"
                 )
             with c_lon:
                 manual_lon_text = st.text_input(
-                    "Longitude", value=DEFAULT_LON, help="AstroSage style (77E13) or decimal (77.2167)"
+                    "Longitude", value=DEFAULT_LON, help="Degrees-minutes (77E13) or decimal (77.2167)"
                 )
 
     submitted = st.form_submit_button("Generate South Indian Horoscope", use_container_width=True)
