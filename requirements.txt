@@ -3,3 +3,4 @@ pysweph
 pytz
 timezonefinder
 geopy
+pandas
