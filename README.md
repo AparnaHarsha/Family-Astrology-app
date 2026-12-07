@@ -11,7 +11,7 @@ Modular Streamlit + Swiss Ephemeris (`pysweph`) South Indian horoscope applicati
   - `location.py`: Geocoding and timezone lookup
   - `nakshatra.py`: Nakshatra and Pada calculations
   - `divisions.py`: Rashi (D-1), Drekkana (D-3), and Navamsha (D-9) helpers
-  - `dasha.py`: Vimshottari Mahadasha overview
+  - `dasha.py`: Vimshottari Mahadasha, Antardasha and Pratyantar dasha with dates
   - `ephemeris.py`: Lahiri sidereal longitudes and chart builder
   - `south_indian_chart.py`: Fixed 4x4 South Indian Kundli HTML renderer
   - `vargas.py`: Shodashavarga — all 16 Parashari divisional charts (D-1 … D-60)
@@ -20,3 +20,5 @@ Modular Streamlit + Swiss Ephemeris (`pysweph`) South Indian horoscope applicati
   - `transit.py`: Gochar positions from natal Lagna and Moon, Sade Sati status
   - `panchang.py`: Janma Panchang (Tithi, Vara, Nakshatra, Yoga, Karana, sunrise/sunset)
   - `html_tables.py`: Colour themes and themed HTML tables, headers and cards
+  - `ashtakavarga.py`: Bhinnashtakavarga, Sarvashtakavarga and Prastharashtakavarga (BPHS bindu tables)
+  - `jaimini.py`: Chara Karakas, Karakamsha and Swamsha charts

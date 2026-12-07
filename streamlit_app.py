@@ -43,6 +43,16 @@ from vedic_engine.html_tables import (
     section_header_html,
     status_cards_html,
 )
+from vedic_engine.ashtakavarga import (
+    PLANETS as AV_PLANETS,
+    SHORT as AV_SHORT,
+    bav_table,
+    compute_ashtakavarga,
+    points_placements,
+    prastara_table,
+    sav_by_house_table,
+)
+from vedic_engine.jaimini import compute_karakamsha, karaka_table
 from vedic_engine.transit import calculate_transits
 from vedic_engine.vargas import SHODASHAVARGA, VARGA_SIGNIFICATION
 from vedic_engine.yogas import CHECKED_YOGAS
@@ -407,6 +417,8 @@ if kundli:
         tab_yogas,
         tab_transit,
         tab_dasha,
+        tab_ashtaka,
+        tab_jaimini,
     ) = st.tabs(
         [
             "Kundli Charts",
@@ -417,6 +429,8 @@ if kundli:
             "Rajyogas",
             "Transit (Gochar)",
             "Vimshottari Dasha",
+            "Ashtakavarga",
+            "Karakamsha / Swamsha",
         ]
     )
 
@@ -610,4 +624,81 @@ if kundli:
             "Vimshottari dasha from the Moon's Nakshatra at birth. A dasha year is taken as 365.2425 days. "
             "Each Antardasha = Mahadasha years × Antardasha lord years ÷ 120; "
             "each Pratyantar is split again in the same proportion."
+        )
+
+    with tab_ashtaka:
+        av = compute_ashtakavarga(chart["grahas"], lagna["rasi"])
+        show_html(
+            section_header_html(
+                "🔢 Sarvashtakavarga (SAV)", "gold", f"Total {sum(av['sav'])} points · 28 or more in a sign is good"
+            )
+        )
+        a1, a2 = st.columns(2)
+        with a1:
+            render_chart(lagna["rasi"], points_placements(av["sav"]), "Sarvashtakavarga", theme="gold")
+        with a2:
+            show_html(html_table(sav_by_house_table(av), "gold", "SAV by house from Lagna"))
+
+        show_html(
+            section_header_html(
+                "🌟 Bhinnashtakavarga (BAV)", "sky", "Points each planet receives in every sign"
+            )
+        )
+        show_html(html_table(bav_table(av), "sky"))
+        for i in range(0, len(AV_PLANETS), 2):
+            cols = st.columns(2)
+            for col, p in zip(cols, AV_PLANETS[i : i + 2]):
+                with col:
+                    render_chart(
+                        lagna["rasi"],
+                        points_placements(av["bav"][p]),
+                        f"{AV_SHORT[p]} BAV ({sum(av['bav'][p])})",
+                        theme=CHART_THEME_CYCLE[i % len(CHART_THEME_CYCLE)],
+                    )
+
+        show_html(
+            section_header_html(
+                "🧮 Prastharashtakavarga",
+                "lavender",
+                "● = a bindu given by that contributor to that sign",
+            )
+        )
+        pr_tabs = st.tabs([AV_SHORT[p] for p in AV_PLANETS])
+        for pr_tab, p in zip(pr_tabs, AV_PLANETS):
+            with pr_tab:
+                show_html(html_table(prastara_table(av, p), "lavender", f"Prastharashtakavarga of {AV_SHORT[p]}"))
+        st.caption(
+            "Parashari Ashtakavarga (BPHS) from the Rashi (D-1) chart: Sun to Saturn and the Lagna give bindus. "
+            "Totals: Sun 48, Moon 49, Mars 39, Mercury 54, Jupiter 56, Venus 52, Saturn 39, SAV 337."
+        )
+
+    with tab_jaimini:
+        jk = compute_karakamsha(chart["grahas"], chart["d1_placements"], chart["d9_placements"])
+        st.info(
+            f"Atmakaraka: **{jk['atmakaraka']}** (highest degree in its sign). "
+            f"It is in **{jk['karakamsha_rasi']}** in the Navamsha, so the **Karakamsha is {jk['karakamsha_rasi']}**."
+        )
+        k1, k2 = st.columns(2)
+        with k1:
+            render_chart(
+                jk["karakamsha_chart"]["lagna_rasi"],
+                jk["karakamsha_chart"]["placements"],
+                "Karakamsha (D-1 from Karakamsha)",
+                flags=flags,
+                theme="rose",
+            )
+        with k2:
+            render_chart(
+                jk["swamsha_chart"]["lagna_rasi"],
+                jk["swamsha_chart"]["placements"],
+                "Swamsha (D-9 from Karakamsha)",
+                flags=flags,
+                theme="lavender",
+            )
+        show_html(section_header_html("🧭 Chara Karakas (Jaimini, 7 karakas)", "teal"))
+        show_html(html_table(karaka_table(chart["grahas"], jk["karakas"]), "teal"))
+        st.caption(
+            "Karakamsha chart: Rashi (D-1) planets with the Karakamsha sign marked as Lagna. "
+            "Swamsha chart: Navamsha (D-9) planets with the Karakamsha sign marked as Lagna. "
+            "Chara Karakas use the 7-planet scheme (Sun to Saturn, Rahu and Ketu excluded)."
         )
