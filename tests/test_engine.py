@@ -216,3 +216,15 @@ def test_rendered_text_translates():
         assert get_lang() == "kn" and L("Moon") == "ಚಂದ್ರ"
     finally:
         set_lang("en")
+
+
+def test_birth_detail_values_translate():
+    from vedic_engine.i18n_render import L, month_label
+    from vedic_engine.location import clean_address
+
+    assert clean_address("Bangalore Rural, Karnataka, 562110, India") == "Bangalore Rural, Karnataka, India"
+    assert L("Dwitiya (45% remaining)", "kn") == "ಬಿದಿಗೆ (45% ಉಳಿದಿದೆ)"
+    assert L("Somavara (Monday)", "kn") == "ಸೋಮವಾರ"
+    assert L("Lahiri / Chitrapaksha (Default) — 23°35′", "kn") == "ಲಾಹಿರಿ / ಚಿತ್ರಪಕ್ಷ — 23°35′"
+    assert L("Gold, Copper", "te") == "బంగారం, రాగి"
+    assert month_label("Magha", "kn") == "ಮಾಘ" and L("Magha", "kn") == "ಮಘ"

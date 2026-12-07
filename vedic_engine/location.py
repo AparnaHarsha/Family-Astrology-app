@@ -67,3 +67,16 @@ def lookup_location_details(city_query: str):
 def timezone_for(lat: float, lon: float):
     """Time zone name (e.g. 'Asia/Kolkata') for coordinates. Works offline."""
     return _TF.timezone_at(lng=float(lon), lat=float(lat))
+
+
+def clean_address(address: str) -> str:
+    """Drop postal codes (parts made only of digits) from a map address."""
+    parts = [p.strip() for p in str(address or "").split(",")]
+    return ", ".join(p for p in parts if p and not re.fullmatch(r"[\d\s-]+", p))
+
+
+def localized_address(city_query: str, lang: str):
+    """The same place's address written in another language (e.g. 'kn'), or None."""
+    geolocator = Nominatim(user_agent="family_astrology_app_2026", timeout=10)
+    location = geolocator.geocode(city_query.strip(), language=lang)
+    return location.address if location else None

@@ -24,10 +24,17 @@ from vedic_engine.app_style import APP_CSS, hero_html
 from vedic_engine.i18n import LANGUAGES
 from vedic_engine.i18n import rasi_label
 from vedic_engine.i18n import t as tr_text
-from vedic_engine.i18n_render import L, set_lang, t_fmt
+from vedic_engine.i18n_render import L, month_label, set_lang, t_fmt
 from vedic_engine.constants import AYANAMSA_OPTIONS, NODE_MODE_OPTIONS, RASIS
 from vedic_engine.ephemeris import calculate_vedic_chart, format_dms
-from vedic_engine.location import format_coordinate, lookup_location_details, parse_coordinate, timezone_for
+from vedic_engine.location import (
+    clean_address,
+    format_coordinate,
+    localized_address,
+    lookup_location_details,
+    parse_coordinate,
+    timezone_for,
+)
 from vedic_engine.south_indian_chart import (
     build_degree_grid_html,
     build_south_indian_html,
@@ -113,6 +120,14 @@ def cached_location(city_query: str):
     return lookup_location_details(city_query)
 
 
+@st.cache_data(show_spinner=False)
+def cached_local_address(city_query: str, lang: str):
+    try:
+        return localized_address(city_query, lang)
+    except Exception:
+        return None
+
+
 if "birth_year" not in st.session_state:
     st.session_state.birth_year = 1990
 if "birth_month" not in st.session_state:
@@ -169,7 +184,7 @@ def build_kundli(inp: dict) -> dict:
         "display_name": inp.get("name") or "Family Member",
         "caption": (
             f"DOB: {birth_date.isoformat()} • Time: {birth_time.strftime('%H:%M:%S')} "
-            f"({birth_time.strftime('%I:%M:%S %p')}) • {inp.get('address', '')} • "
+            f"({birth_time.strftime('%I:%M:%S %p')}) • {clean_address(inp.get('address', ''))} • "
             f"Lat/Lon {format_coordinate(lat_val, True)}, {format_coordinate(lon_val, False)} "
             f"({lat_val:.4f}, {lon_val:.4f}){source_note} • TZ: {tz_display} • "
             f"UTC: {chart['utc_dt'].strftime('%Y-%m-%d %H:%M:%S')} • "
@@ -210,6 +225,26 @@ set_lang(LANG)
 
 def T(key: str) -> str:
     return tr_text(key, LANG)
+
+
+def place_text(inputs: dict) -> str:
+    """Birth place without the postal code, in the chosen language when the map has it."""
+    address = inputs.get("address") or inputs.get("city_query") or "—"
+    if LANG != "en" and inputs.get("coords_source") == "map lookup" and inputs.get("city_query"):
+        address = cached_local_address(inputs["city_query"], LANG) or address
+    return clean_address(address) or "—"
+
+
+def coord_text(value: float, is_lat: bool) -> str:
+    """13N06 in English; 13°06′ with a local direction word in other languages."""
+    text = format_coordinate(value, is_lat)
+    if LANG == "en":
+        return text
+    m = re.fullmatch(r"(\d+)([NSEW])(\d+)", text)
+    if not m:
+        return text
+    word = {"N": "North", "S": "South", "E": "East", "W": "West"}[m.group(2)]
+    return f"{m.group(1)}°{m.group(3)}′ {L(word)}"
 
 
 def cap(text: str) -> None:
@@ -300,6 +335,7 @@ with st.form("birth_details_form"):
         placeholder="e.g., Bengaluru, India",
         key="f_city",
     )
+    birth_pincode = st.text_input(T("pincode"), value="", max_chars=10, key="f_pincode")
 
     with st.expander(T("settings")):
         s_col1, s_col2 = st.columns(2)
@@ -397,6 +433,7 @@ if submitted:
                 "utc_offset_hours": float(manual_utc_offset),
                 "ayanamsa": ayanamsa_label,
                 "node_mode": node_label,
+                "pincode": birth_pincode.strip(),
             }
         )
     except Exception as exc:
@@ -523,9 +560,10 @@ if kundli:
                 "Name": kundli["display_name"],
                 "Date of Birth": inputs["birth_date"],
                 "Time of Birth": inputs["birth_time"],
-                "Place": inputs.get("address") or inputs.get("city_query") or "—",
-                "Latitude": format_coordinate(float(inputs["lat"]), True),
-                "Longitude": format_coordinate(float(inputs["lon"]), False),
+                "Place": place_text(inputs),
+                **({"Pincode": inputs["pincode"]} if inputs.get("pincode") else {}),
+                "Latitude": coord_text(float(inputs["lat"]), True),
+                "Longitude": coord_text(float(inputs["lon"]), False),
                 "Coordinates from": inputs.get("coords_source", "—"),
                 "Time Zone": chart["utc_offset_str"],
                 "UTC Time": chart["utc_dt"].strftime("%Y-%m-%d %H:%M:%S"),
@@ -886,7 +924,9 @@ if kundli:
             show_html(
                 section_header_html("⚠️ Ghatak (Ghataka Chakra)", "rose", t_fmt("ghatak_sub", LANG, r=rasi_label(moon["rasi"], RASIS, LANG)))
             )
-            show_html(html_table(ghatak_table(moon["rasi"]), "rose"))
+            gt = ghatak_table(moon["rasi"])
+            gt.loc[gt["Ghatak"] == "Bad Month", "Value"] = gt.loc[gt["Ghatak"] == "Bad Month", "Value"].map(month_label)
+            show_html(html_table(gt, "rose"))
         with g2:
             show_html(section_header_html("🍀 Favourable Points", "mint", "From the lord of the Rashi and the Lagna"))
             show_html(
