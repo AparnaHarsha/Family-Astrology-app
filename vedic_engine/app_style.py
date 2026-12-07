@@ -81,3 +81,10 @@ HERO_HTML = (
     "<p>South Indian Kundli · Parashari · Sidereal Lahiri · Shodashavarga · Dasha · Ashtakavarga · Shadbala</p>"
     "</div>"
 )
+
+
+def hero_html(title: str, subtitle: str) -> str:
+    return (
+        '<div class="fva-hero"><div class="om">ॐ</div>'
+        f"<h1>{title}</h1><p>{subtitle}</p></div>"
+    )

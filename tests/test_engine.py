@@ -188,3 +188,13 @@ def test_banner_has_real_om():
 
     assert "ॐ" in APP_CSS and "ॐ" in HERO_HTML
     assert "\x00" not in APP_CSS  # no stray null character (showed as "?950")
+
+
+def test_every_language_has_every_label():
+    from vedic_engine.i18n import _TEXT, GRAHA_LOCAL, LANGUAGES, RASI_LOCAL
+
+    assert len(LANGUAGES) == 5
+    for key, values in _TEXT.items():
+        assert len(values) == 5, key
+    assert all(len(v) == 12 for v in RASI_LOCAL.values())
+    assert all(len(v) == 10 for v in GRAHA_LOCAL.values())

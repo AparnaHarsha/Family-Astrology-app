@@ -2,6 +2,7 @@
 
 from .constants import GRAHA_SHORT, RASIS, RASI_ENGLISH, SOUTH_INDIAN_GRID
 from .html_tables import CHART_THEMES
+from .i18n import graha_label as _gl, rasi_label as _rl, t as _t
 
 # Status symbols (retrograde "*" is added from the is_retro flag)
 FLAG_SYMBOLS = {"C": "^", "V": "□", "↑": "↑", "↓": "↓"}
@@ -94,6 +95,7 @@ def build_south_indian_html(
     graha_flags: dict | None = None,
     theme: str = "cream",
     om: bool = False,
+    lang: str = "en",
 ) -> str:
     th = CHART_THEMES.get(theme, CHART_THEMES["cream"])
     cell_style = (
@@ -126,7 +128,7 @@ def build_south_indian_html(
                     tds.append(
                         f'<td colspan="2" rowspan="2" style="{center_style}">'
                         f'{om_html}{chart_title}<br><span style="font-size:12px;font-weight:400;">'
-                        f'South Indian Grid</span></td>'
+                        f'{_t("grid", lang)}</span></td>'
                     )
                     center_rendered = True
                 continue
@@ -140,10 +142,10 @@ def build_south_indian_html(
                     if graha_degrees and "Lagna (Ascendant)" in graha_degrees
                     else ""
                 )
-                tokens.append(f'<strong style="color:#b22222;">Lag</strong>{lag_deg}')
+                tokens.append(f'<strong style="color:#b22222;">{_gl("Lag", lang)}</strong>{lag_deg}')
 
             for graha_label, is_retro in graha_placements.get(rasi_name, []):
-                short = GRAHA_SHORT.get(graha_label, graha_label[:2])
+                short = _gl(GRAHA_SHORT.get(graha_label, graha_label[:2]), lang)
                 suffix = "*" if is_retro else ""
                 extra = [FLAG_SYMBOLS[f] for f in (graha_flags or {}).get(graha_label, []) if f in FLAG_SYMBOLS]
                 if extra:
@@ -172,7 +174,7 @@ def build_south_indian_html(
 
             tds.append(
                 f'<td style="{cell_style}{lagna_border}">'
-                f'<div style="font-size:11px;color:{th["label"]};margin-bottom:4px;">{rasi_name}{house_badge}</div>'
+                f'<div style="font-size:11px;color:{th["label"]};margin-bottom:4px;">{_rl(rasi_name, RASIS, lang)}{house_badge}</div>'
                 f'<div style="font-size:12.5px;line-height:1.35;">{occupants_html}</div>'
                 f'</td>'
             )

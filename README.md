@@ -22,6 +22,7 @@ Modular Streamlit + Swiss Ephemeris (`pysweph`) South Indian horoscope applicati
   - `html_tables.py`: Colour themes and themed HTML tables, headers and cards
   - `swe_lock.py`: One lock around Swiss Ephemeris so concurrent sessions do not mix ayanamsa settings
   - `app_style.py`: App-wide colours (maroon, saffron, gold, ivory), hero banner and CSS
+  - `i18n.py`: Interface text in English, Kannada, Telugu, Tamil and Hindi (labels, tabs, sign and planet names in charts)
   - `ashtakavarga.py`: Bhinnashtakavarga, Sarvashtakavarga and Prastharashtakavarga (BPHS bindu tables)
   - `jaimini.py`: Chara Karakas, Karakamsha and Swamsha charts
   - `friendship.py`: Natural, temporal and five-fold combined planetary friendship

@@ -20,8 +20,11 @@ if getattr(sys, "_vedic_engine_stamp", None) != _engine_stamp:
         del sys.modules[_mod]
     sys._vedic_engine_stamp = _engine_stamp
 
-from vedic_engine.app_style import APP_CSS, HERO_HTML
-from vedic_engine.constants import AYANAMSA_OPTIONS, NODE_MODE_OPTIONS
+from vedic_engine.app_style import APP_CSS, hero_html
+from vedic_engine.i18n import LANGUAGES
+from vedic_engine.i18n import rasi_label
+from vedic_engine.i18n import t as tr
+from vedic_engine.constants import AYANAMSA_OPTIONS, NODE_MODE_OPTIONS, RASIS
 from vedic_engine.ephemeris import calculate_vedic_chart, format_dms
 from vedic_engine.location import format_coordinate, lookup_location_details, parse_coordinate, timezone_for
 from vedic_engine.south_indian_chart import (
@@ -192,14 +195,29 @@ def kundli_file_bytes(kundli: dict) -> bytes:
 
 
 st.markdown(APP_CSS, unsafe_allow_html=True)
-st.markdown(HERO_HTML, unsafe_allow_html=True)
 
-with st.expander("📂 Load a saved kundli file"):
+_lang_spacer, _lang_col = st.columns([3, 1])
+with _lang_col:
+    _lang_name = st.selectbox(
+        "🌐 Language / ಭಾಷೆ / భాష / மொழி / भाषा",
+        options=list(LANGUAGES.keys()),
+        key="ui_language",
+    )
+LANG = LANGUAGES[_lang_name]
+
+
+def T(key: str) -> str:
+    return tr(key, LANG)
+
+
+st.markdown(hero_html(T("title"), T("subtitle")), unsafe_allow_html=True)
+
+with st.expander(T("load_file")):
     uploaded = st.file_uploader(
-        "Choose a kundli file you downloaded earlier (.json)",
+        T("choose_file"),
         key="kundli_upload",
     )
-    if uploaded is not None and st.button("Load this kundli", type="primary"):
+    if uploaded is not None and st.button(T("load_btn"), type="primary"):
         try:
             data = json.loads(uploaded.getvalue().decode("utf-8"))
             if not isinstance(data, dict) or data.get("app") != KUNDLI_FILE_APP:
@@ -209,21 +227,21 @@ with st.expander("📂 Load a saved kundli file"):
         except Exception as exc:
             st.error(f"Could not load this file: {exc}")
 
-st.markdown("**Quick Year Jump**")
+st.markdown(f"**{T('quick_jump')}**")
 j1, j2, j3, j4 = st.columns(4)
-j1.button("-100 yrs", on_click=shift_years, args=(-100,), use_container_width=True)
-j2.button("-50 yrs", on_click=shift_years, args=(-50,), use_container_width=True)
-j3.button("-10 yrs", on_click=shift_years, args=(-10,), use_container_width=True)
-j4.button("+10 yrs", on_click=shift_years, args=(10,), use_container_width=True)
+j1.button(f"-100 {T('yrs')}", on_click=shift_years, args=(-100,), use_container_width=True, key="jump_m100")
+j2.button(f"-50 {T('yrs')}", on_click=shift_years, args=(-50,), use_container_width=True, key="jump_m50")
+j3.button(f"-10 {T('yrs')}", on_click=shift_years, args=(-10,), use_container_width=True, key="jump_m10")
+j4.button(f"+10 {T('yrs')}", on_click=shift_years, args=(10,), use_container_width=True, key="jump_p10")
 
 with st.form("birth_details_form"):
-    name = st.text_input("Family Member Name", placeholder="e.g., Family Member")
+    name = st.text_input(T("name"), placeholder="e.g., Family Member", key="f_name")
 
-    st.markdown("**Date of Birth (Type Year & Day directly)**")
+    st.markdown(f"**{T('dob')}**")
     d_col1, d_col2, d_col3 = st.columns([1.2, 1.4, 1])
     with d_col1:
         year_val = st.number_input(
-            "Year",
+            T("year"),
             min_value=MIN_YEAR,
             max_value=MAX_YEAR,
             step=1,
@@ -231,14 +249,14 @@ with st.form("birth_details_form"):
         )
     with d_col2:
         month_val = st.selectbox(
-            "Month",
+            T("month"),
             options=list(MONTH_NAMES.keys()),
             format_func=lambda m: f"{m:02d} - {MONTH_NAMES[m]}",
             key="birth_month",
         )
     with d_col3:
         day_val = st.number_input(
-            "Day",
+            T("day"),
             min_value=1,
             max_value=31,
             step=1,
@@ -249,70 +267,70 @@ with st.form("birth_details_form"):
     t_col1, t_col2 = st.columns([2, 1])
     with t_col1:
         birth_time_hm = st.time_input(
-            "Exact Time of Birth (24h HH:MM)",
+            T("time"),
             value=datetime.time(12, 0),
             step=datetime.timedelta(minutes=1),
+            key="f_time",
         )
     with t_col2:
         birth_second = st.number_input(
-            "Seconds",
+            T("seconds"),
             min_value=0,
             max_value=59,
             value=0,
             step=1,
+            key="f_seconds",
         )
     birth_time = datetime.time(birth_time_hm.hour, birth_time_hm.minute, int(birth_second))
 
     birth_city = st.text_input(
-        "City & Country of Birth",
+        T("city"),
         value=DEFAULT_CITY,
         placeholder="e.g., Bengaluru, India",
+        key="f_city",
     )
 
-    with st.expander("⚙️ Family Astrology Settings"):
+    with st.expander(T("settings")):
         s_col1, s_col2 = st.columns(2)
         with s_col1:
             ayanamsa_label = st.selectbox(
-                "Ayanamsa",
+                T("ayanamsa"),
                 options=list(AYANAMSA_OPTIONS.keys()),
                 index=0,
+                key="f_ayanamsa",
             )
         with s_col2:
             node_label = st.selectbox(
-                "Rahu / Ketu Node Mode",
+                T("node"),
                 options=list(NODE_MODE_OPTIONS.keys()),
                 index=0,
+                key="f_node",
             )
 
         o_col1, o_col2 = st.columns(2)
         with o_col1:
-            use_manual_tz = st.checkbox(
-                "Override UTC Offset manually (leave unticked: the time zone, including India's 1942-45 war time, is found automatically)",
-                value=False,
-            )
+            use_manual_tz = st.checkbox(T("manual_tz"), value=False, key="f_manual_tz")
             manual_utc_offset = st.number_input(
-                "UTC Offset (hours, e.g., 5.5 for IST +05:30)",
+                T("utc_offset"),
                 min_value=-12.0,
                 max_value=14.0,
                 value=5.5,
                 step=0.25,
+                key="f_utc_offset",
             )
         with o_col2:
-            use_manual_coords = st.checkbox(
-                "Override Latitude / Longitude manually (exact atlas values)",
-                value=True,
-            )
+            use_manual_coords = st.checkbox(T("manual_coords"), value=True, key="f_manual_coords")
             c_lat, c_lon = st.columns(2)
             with c_lat:
                 manual_lat_text = st.text_input(
-                    "Latitude", value=DEFAULT_LAT, help="Degrees-minutes (13N06) or decimal (13.1)"
+                    T("lat"), value=DEFAULT_LAT, help="Degrees-minutes (13N06) or decimal (13.1)", key="f_lat"
                 )
             with c_lon:
                 manual_lon_text = st.text_input(
-                    "Longitude", value=DEFAULT_LON, help="Degrees-minutes (77E13) or decimal (77.2167)"
+                    T("lon"), value=DEFAULT_LON, help="Degrees-minutes (77E13) or decimal (77.2167)", key="f_lon"
                 )
 
-    submitted = st.form_submit_button("Generate South Indian Horoscope", use_container_width=True)
+    submitted = st.form_submit_button(T("generate"), use_container_width=True)
 
 if submitted:
     display_name = name.strip() or "Family Member"
@@ -385,6 +403,7 @@ def render_chart(lagna_rasi, placements, title, degrees=None, flags=None, theme=
             graha_flags=flags,
             theme=theme,
             om=om,
+            lang=LANG,
         ),
         unsafe_allow_html=True,
     )
@@ -408,22 +427,24 @@ if kundli:
     flags = {k: v["flags"] for k, v in chart["planet_status"].items()}
 
     st.divider()
-    st.subheader(f"🔮 South Indian Horoscope — {kundli['display_name']}")
+    st.subheader(f"{T('horoscope_of')} — {kundli['display_name']}")
     st.caption(kundli["caption"])
 
     _safe_name = re.sub(r"[^A-Za-z0-9]+", "_", kundli["display_name"]).strip("_") or "kundli"
     st.download_button(
-        "💾 Download kundli file (load it back later)",
+        T("download"),
         data=kundli_file_bytes(kundli),
         file_name=f"kundli_{_safe_name}_{inputs['birth_date']}.json",
         mime="application/json",
     )
 
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("🌅 Lagna", lagna["rasi"], format_dms(lagna["deg"]))
-    m2.metric("🌞 Surya (Sun)", sun["rasi"], format_dms(sun["deg"]))
-    m3.metric("🌙 Chandra (Moon)", moon["rasi"], format_dms(moon["deg"]))
-    m4.metric("✨ Janma Nakshatra", f"{moon['nakshatra']} P{moon['pada']}")
+    m1.metric(T("m_lagna"), rasi_label(lagna["rasi"], RASIS, LANG), format_dms(lagna["deg"]))
+    m2.metric(T("m_sun"), rasi_label(sun["rasi"], RASIS, LANG), format_dms(sun["deg"]))
+    m3.metric(T("m_moon"), rasi_label(moon["rasi"], RASIS, LANG), format_dms(moon["deg"]))
+    m4.metric(T("m_nak"), f"{moon['nakshatra']} P{moon['pada']}")
+    if LANG != "en":
+        st.caption(T("tables_note"))
 
     (
         tab_charts,
@@ -442,40 +463,40 @@ if kundli:
         tab_ghatak,
     ) = st.tabs(
         [
-            "Kundli Charts",
-            "Birth Details & Panchang",
-            "Planets",
-            "Bhava / Chalit",
-            "Shodashavarga",
-            "Rajyogas",
-            "Transit (Gochar)",
-            "Vimshottari Dasha",
-            "Ashtakavarga",
-            "Karakamsha / Swamsha",
-            "Friendship",
-            "KP Planets-Sub",
-            "Shadbala",
-            "Ghatak & Favourable",
+            T("tab_charts"),
+            T("tab_birth"),
+            T("tab_planets"),
+            T("tab_bhava"),
+            T("tab_vargas"),
+            T("tab_yogas"),
+            T("tab_transit"),
+            T("tab_dasha"),
+            T("tab_ashtaka"),
+            T("tab_jaimini"),
+            T("tab_friend"),
+            T("tab_kp"),
+            T("tab_shadbala"),
+            T("tab_ghatak"),
         ]
     )
 
     with tab_charts:
         c1, c2 = st.columns(2)
         with c1:
-            render_chart(lagna["rasi"], chart["d1_placements"], "Rashi (D-1)", chart["d1_degrees"], flags, "cream", om=True)
+            render_chart(lagna["rasi"], chart["d1_placements"], T("c_d1"), chart["d1_degrees"], flags, "cream", om=True)
             show_html(build_status_legend_html())
             show_html(build_degree_grid_html(lagna, chart["grahas"], chart["outer_planets"], flags))
         with c2:
-            render_chart(lagna["d9_rasi"], chart["d9_placements"], "Navamsha (D-9)", flags=flags, theme="lavender")
+            render_chart(lagna["d9_rasi"], chart["d9_placements"], T("c_d9"), flags=flags, theme="lavender")
 
         show_html(section_header_html("🪐 Planet Status", "peach"))
         show_html(status_cards_html(chart["status_lists"]))
 
         c3, c4 = st.columns(2)
         with c3:
-            render_chart(lagna["rasi"], chart["chalit_placements"], "Bhava Chalit (Sripati)", theme="mint")
+            render_chart(lagna["rasi"], chart["chalit_placements"], T("c_chalit"), theme="mint")
         with c4:
-            render_chart(lagna["d3_rasi"], chart["d3_placements"], "Drekkana (D-3)", theme="sky")
+            render_chart(lagna["d3_rasi"], chart["d3_placements"], T("c_d3"), theme="sky")
 
         st.caption(
             "Rashi (D-1) places planets strictly by 30° sign. "
@@ -517,7 +538,7 @@ if kundli:
     with tab_bhava:
         bh1, bh2 = st.columns([1, 1])
         with bh1:
-            render_chart(lagna["rasi"], chart["chalit_placements"], "Bhava Chalit (Sripati)", theme="mint")
+            render_chart(lagna["rasi"], chart["chalit_placements"], T("c_chalit"), theme="mint")
         with bh2:
             st.markdown(
                 "**Bhava Chalit** places planets by house cusps instead of whole signs. "

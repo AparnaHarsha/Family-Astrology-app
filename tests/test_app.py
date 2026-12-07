@@ -28,3 +28,11 @@ def test_app_generates_and_renders_all_tabs():
     assert chart["utc_offset_str"] == "UTC+05:30"  # found automatically, no manual offset
     assert len(at.tabs) >= 14
     assert any("ॐ" in m.value and "<table" in m.value for m in at.markdown)  # Om on the Lagna chart
+
+    # Switch every language: the page must still render, with local sign names in the charts
+    expected = {"ಕನ್ನಡ (Kannada)": "ಕರ್ಕಾಟಕ", "తెలుగు (Telugu)": "కర్కాటకం", "தமிழ் (Tamil)": "கடகம்", "हिन्दी (Hindi)": "कर्क"}
+    for language, karka in expected.items():
+        at.selectbox(key="ui_language").set_value(language)
+        at = at.run()
+        assert not at.exception, (language, at.exception)
+        assert any(karka in m.value for m in at.markdown), language
