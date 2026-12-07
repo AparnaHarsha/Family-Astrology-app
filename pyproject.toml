@@ -1,11 +1,15 @@
 [project]
-name = "blank-app-template"
+name = "family-astrology-app"
 version = "0.1.0"
-description = "A simple Streamlit app template."
+description = "Family Vedic Astrology Engine"
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.11"
 dependencies = [
     "streamlit>=1.61.1",
+    "pysweph",
+    "pytz",
+    "timezonefinder",
+    "geopy",
 ]
 
 [tool.uv]
