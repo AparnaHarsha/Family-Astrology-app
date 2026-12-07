@@ -11,7 +11,7 @@ def _generate(at):
 
 
 def test_app_generates_and_renders_all_tabs():
-    at = AppTest.from_file("streamlit_app.py", default_timeout=120).run()
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=120).run()
     assert not at.exception
 
     at.number_input(key="birth_year").set_value(1980)
