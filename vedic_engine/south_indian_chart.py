@@ -1,6 +1,87 @@
 """South Indian fixed 4x4 Kundli grid HTML renderer."""
 
-from .constants import GRAHA_SHORT, RASIS, SOUTH_INDIAN_GRID
+from .constants import GRAHA_SHORT, RASIS, RASI_ENGLISH, SOUTH_INDIAN_GRID
+
+# AstroSage-style status symbols (retrograde "*" is added from the is_retro flag)
+FLAG_SYMBOLS = {"C": "^", "V": "□", "↑": "↑", "↓": "↓"}
+
+# Colour per body for the degree grid
+GRAHA_COLORS = {
+    "Lagna (Ascendant)": "#c2410c",
+    "Surya (Sun)": "#d97706",
+    "Chandra (Moon)": "#0e7490",
+    "Mangala (Mars)": "#dc2626",
+    "Budha (Mercury)": "#15803d",
+    "Guru (Jupiter)": "#a16207",
+    "Shukra (Venus)": "#be185d",
+    "Shani (Saturn)": "#1e3a8a",
+    "Rahu (North Node)": "#6b21a8",
+    "Ketu (South Node)": "#92400e",
+    "Uranus": "#64748b",
+    "Neptune": "#64748b",
+    "Pluto": "#64748b",
+}
+
+OUTER_SHORT = {"Uranus": "Ur", "Neptune": "Ne", "Pluto": "Pl"}
+
+
+def _dms_whole(deg: float) -> str:
+    total = min(int(round(float(deg) * 3600)), 30 * 3600 - 1)
+    d, rem = divmod(total, 3600)
+    m, s = divmod(rem, 60)
+    return f"{d:02d}°{m:02d}′{s:02d}″"
+
+
+def build_status_legend_html() -> str:
+    items = [
+        ("*", "Retrograde"),
+        ("^", "Combust"),
+        ("□", "Vargottama"),
+        ("↑", "Exalted"),
+        ("↓", "Debilitated"),
+    ]
+    spans = "".join(
+        f'<span style="white-space:nowrap;margin:2px 14px 2px 0;">'
+        f'<b style="color:#b25b00;">{sym}</b> {txt}</span>'
+        for sym, txt in items
+    )
+    return (
+        '<div style="background:#fde8d7;border-radius:8px;padding:8px 12px;margin:6px 0 10px;'
+        'font-family:sans-serif;font-size:14px;color:#5a2d0c;font-weight:600;'
+        f'display:flex;flex-wrap:wrap;">{spans}</div>'
+    )
+
+
+def build_degree_grid_html(lagna: dict, grahas: dict, outer_planets: dict, graha_flags: dict) -> str:
+    """AstroSage-style 3-column grid: short name + degree within sign + sign, with status symbols."""
+    bodies = [("Lagna (Ascendant)", "La", lagna["rasi"], lagna["deg"], False,
+               ["V"] if lagna.get("d9_rasi") == lagna["rasi"] else [])]
+    for label, g in grahas.items():
+        bodies.append((label, GRAHA_SHORT.get(label, label[:2]), g["rasi"], g["deg"],
+                       g["is_retro"], graha_flags.get(label, [])))
+    for label, o in outer_planets.items():
+        bodies.append((label, OUTER_SHORT[label], o["rasi"], o["deg"], o["is_retro"], []))
+
+    cells = []
+    for label, short, rasi, deg, retro, flags in bodies:
+        color = GRAHA_COLORS.get(label, "#333")
+        marks = ("*" if retro else "") + "".join(FLAG_SYMBOLS[f] for f in flags if f in FLAG_SYMBOLS)
+        mark_html = f'<sup style="color:#b25b00;font-weight:700;">{marks}</sup>' if marks else ""
+        cells.append(
+            f'<div title="{label}" style="padding:6px 8px;border-radius:6px;background:#fffdf9;'
+            f'border:1px solid #efe4d4;">'
+            f'<span style="color:{color};font-weight:700;display:inline-block;min-width:30px;">'
+            f'{short}{mark_html}</span>'
+            f'<span style="color:{color};font-weight:600;font-variant-numeric:tabular-nums;">'
+            f'{_dms_whole(deg)}</span>'
+            f'<div style="font-size:11px;color:#8a7660;margin-left:30px;">'
+            f'{rasi} ({RASI_ENGLISH[rasi]})</div>'
+            f'</div>'
+        )
+    return (
+        '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;'
+        f'font-family:sans-serif;font-size:15px;max-width:520px;margin:4px auto 10px;">{"".join(cells)}</div>'
+    )
 
 
 def build_south_indian_html(
@@ -52,12 +133,12 @@ def build_south_indian_html(
 
             for graha_label, is_retro in graha_placements.get(rasi_name, []):
                 short = GRAHA_SHORT.get(graha_label, graha_label[:2])
-                suffix = "(R)" if is_retro else ""
-                extra = [f for f in (graha_flags or {}).get(graha_label, []) if f != "R"]
+                suffix = "*" if is_retro else ""
+                extra = [FLAG_SYMBOLS[f] for f in (graha_flags or {}).get(graha_label, []) if f in FLAG_SYMBOLS]
                 if extra:
                     suffix += (
                         "<sup style='color:#b25b00;font-weight:600;'>"
-                        f"{' '.join(extra)}</sup>"
+                        f"{''.join(extra)}</sup>"
                     )
                 deg_html = (
                     f" <span style='color:#666;font-size:11px;'>{graha_degrees[graha_label]}</span>"

@@ -275,6 +275,13 @@ def calculate_vedic_chart(
         [{"Graha": label, **codes} for label, codes in varga_by_body.items()]
     )
 
+    # Outer planets (shown in the degree grid only, as on AstroSage)
+    outer_planets = {}
+    for label, pid in (("Uranus", swe.URANUS), ("Neptune", swe.NEPTUNE), ("Pluto", swe.PLUTO)):
+        o_lon, o_speed = _calc_planet_lon_speed(jd_ut, pid)
+        _, o_rasi, o_deg = get_rasi_from_longitude(o_lon)
+        outer_planets[label] = {"rasi": o_rasi, "deg": o_deg, "is_retro": o_speed < 0}
+
     moon_lon = graha_map["Chandra (Moon)"]["lon"]
     dasha_lord, dasha_rem_pct, dasha_rows = compute_vimshottari_overview(moon_lon)
 
@@ -296,6 +303,7 @@ def calculate_vedic_chart(
         "grahas": graha_map,
         "table": pd.DataFrame(graha_rows),
         "planet_status": planet_status,
+        "outer_planets": outer_planets,
         "status_lists": status_lists,
         "yogas": yogas,
         "varga_charts": varga_charts,

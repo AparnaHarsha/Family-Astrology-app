@@ -21,7 +21,11 @@ if getattr(sys, "_vedic_engine_stamp", None) != _engine_stamp:
 from vedic_engine.constants import AYANAMSA_OPTIONS, NODE_MODE_OPTIONS
 from vedic_engine.ephemeris import calculate_vedic_chart, format_dms
 from vedic_engine.location import format_coordinate, lookup_location_details, parse_coordinate
-from vedic_engine.south_indian_chart import build_south_indian_html
+from vedic_engine.south_indian_chart import (
+    build_degree_grid_html,
+    build_south_indian_html,
+    build_status_legend_html,
+)
 from vedic_engine.transit import calculate_transits
 from vedic_engine.vargas import SHODASHAVARGA, VARGA_SIGNIFICATION
 from vedic_engine.yogas import CHECKED_YOGAS
@@ -307,18 +311,14 @@ if kundli:
         c1, c2 = st.columns(2)
         with c1:
             render_chart(lagna["rasi"], chart["d1_placements"], "Rashi (D-1)", chart["d1_degrees"], flags)
-            st.markdown("**Lagna & Planet Degrees (D-1)**")
-            st.dataframe(
-                chart["table"][
-                    ["Graha", "Rashi (D-1)", "Degree", "Nakshatra", "Nak Lord", "House", "Motion"]
-                ],
-                use_container_width=True,
-                hide_index=True,
+            st.markdown(build_status_legend_html(), unsafe_allow_html=True)
+            st.markdown(
+                build_degree_grid_html(lagna, chart["grahas"], chart["outer_planets"], flags),
+                unsafe_allow_html=True,
             )
         with c2:
             render_chart(lagna["d9_rasi"], chart["d9_placements"], "Navamsha (D-9)", flags=flags)
 
-        st.caption("Markers: (R) Retrograde • C Combust • V Vargottama • ↑ Exalted • ↓ Debilitated")
 
         st.markdown("#### 🪐 Planet Status")
         lists = chart["status_lists"]
