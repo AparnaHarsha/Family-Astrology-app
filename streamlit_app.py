@@ -84,6 +84,11 @@ def shift_years(delta: int):
     )
 
 
+# Default test location (AstroSage atlas values for Bangalore Rural, Karnataka).
+DEFAULT_CITY = "Bangalore Rural, Karnataka, India"
+DEFAULT_LAT = "13N06"
+DEFAULT_LON = "77E13"
+
 KUNDLI_FILE_APP = "family-vedic-astrology"
 KUNDLI_FILE_VERSION = 1
 
@@ -221,6 +226,7 @@ with st.form("birth_details_form"):
 
     birth_city = st.text_input(
         "City & Country of Birth",
+        value=DEFAULT_CITY,
         placeholder="e.g., Bengaluru, India",
     )
 
@@ -243,7 +249,7 @@ with st.form("birth_details_form"):
         with o_col1:
             use_manual_tz = st.checkbox(
                 "Override UTC Offset manually (e.g., for pre-1947 IST / DST)",
-                value=False,
+                value=True,
             )
             manual_utc_offset = st.number_input(
                 "UTC Offset (hours, e.g., 5.5 for IST +05:30)",
@@ -255,16 +261,16 @@ with st.form("birth_details_form"):
         with o_col2:
             use_manual_coords = st.checkbox(
                 "Override Latitude / Longitude manually (match AstroSage exactly)",
-                value=False,
+                value=True,
             )
             c_lat, c_lon = st.columns(2)
             with c_lat:
                 manual_lat_text = st.text_input(
-                    "Latitude", value="12N58", help="AstroSage style (13N06) or decimal (13.1)"
+                    "Latitude", value=DEFAULT_LAT, help="AstroSage style (13N06) or decimal (13.1)"
                 )
             with c_lon:
                 manual_lon_text = st.text_input(
-                    "Longitude", value="77E36", help="AstroSage style (77E13) or decimal (77.2167)"
+                    "Longitude", value=DEFAULT_LON, help="AstroSage style (77E13) or decimal (77.2167)"
                 )
 
     submitted = st.form_submit_button("Generate South Indian Horoscope", use_container_width=True)
