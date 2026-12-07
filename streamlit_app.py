@@ -55,6 +55,8 @@ from vedic_engine.ashtakavarga import (
 from vedic_engine.jaimini import compute_karakamsha, karaka_table
 from vedic_engine.friendship import friendship_tables
 from vedic_engine.kp import kp_table
+from vedic_engine.shadbala import compute_shadbala, detail_table, ishta_kashta_table, summary_table
+from vedic_engine.ghatak import favourable_table, ghatak_table
 from vedic_engine.transit import calculate_transits
 from vedic_engine.vargas import SHODASHAVARGA, VARGA_SIGNIFICATION
 from vedic_engine.yogas import CHECKED_YOGAS
@@ -423,6 +425,8 @@ if kundli:
         tab_jaimini,
         tab_friend,
         tab_kp,
+        tab_shadbala,
+        tab_ghatak,
     ) = st.tabs(
         [
             "Kundli Charts",
@@ -437,6 +441,8 @@ if kundli:
             "Karakamsha / Swamsha",
             "Friendship",
             "KP Planets-Sub",
+            "Shadbala",
+            "Ghatak & Favourable",
         ]
     )
 
@@ -746,4 +752,52 @@ if kundli:
             "Each Nakshatra (13°20') is divided among the 9 Vimshottari lords in proportion to their dasha "
             "years, starting from the Nakshatra lord; each sub is divided again the same way for the sub-sub lord. "
             "For classic KP, choose the KP (Krishnamurti) ayanamsa in Family Astrology Settings."
+        )
+
+    with tab_shadbala:
+        sb = compute_shadbala(chart, float(inputs["lat"]), float(inputs["lon"]))
+        ctx = sb["context"]
+        show_html(
+            section_header_html(
+                "💪 Shadbala — Six-fold Planetary Strength", "peach", "Values in virupas · 60 virupas = 1 rupa"
+            )
+        )
+        show_html(html_table(summary_table(sb), "peach"))
+        strongest = min(sb["planets"], key=lambda p: sb["planets"][p]["rank"])
+        st.info(
+            f"Strongest planet (by ratio to required strength): **{strongest}**. "
+            "A ratio of 1.0 or more means the planet has at least the strength it needs."
+        )
+        s1, s2 = st.columns(2)
+        with s1:
+            show_html(section_header_html("📍 Sthana Bala (positional)", "gold"))
+            show_html(html_table(detail_table(sb, "sthana"), "gold"))
+        with s2:
+            show_html(section_header_html("🕰️ Kala Bala (temporal)", "sky"))
+            show_html(html_table(detail_table(sb, "kala"), "sky"))
+        show_html(section_header_html("⚖️ Ishta & Kashta Phala", "mint"))
+        show_html(html_table(ishta_kashta_table(sb), "mint"))
+        st.caption(
+            f"Birth was in the {'day' if ctx['is_day'] else 'night'}. "
+            f"Lords used — Year (Abda): {ctx['abda_lord']}, Month (Masa): {ctx['masa_lord']}, "
+            f"Day (Vara): {ctx['vara_lord']}, Hour (Hora): {ctx['hora_lord']}. "
+            "Method: BPHS as explained in B.V. Raman's Graha and Bhava Balas. Yuddha bala (planetary war) "
+            "is not applied. Small differences from other software are normal because methods for "
+            "Cheshta bala and the year/month lords vary."
+        )
+
+    with tab_ghatak:
+        g1, g2 = st.columns([1, 2])
+        with g1:
+            show_html(
+                section_header_html("⚠️ Ghatak (Ghataka Chakra)", "rose", f"From Janma Rashi {moon['rasi']}")
+            )
+            show_html(html_table(ghatak_table(moon["rasi"]), "rose"))
+        with g2:
+            show_html(section_header_html("🍀 Favourable Points", "mint", "From the lord of the Rashi and the Lagna"))
+            show_html(html_table(favourable_table(moon["rasi"], lagna["rasi"]), "mint"))
+        st.caption(
+            "Ghatak: times and factors traditionally considered unfavourable for the native, from the Ghataka "
+            "Chakra by Moon sign (texts differ slightly). Favourable points: number, day, gem, metal and colour "
+            "of the sign lord, with its natural friends."
         )

@@ -24,3 +24,5 @@ Modular Streamlit + Swiss Ephemeris (`pysweph`) South Indian horoscope applicati
   - `jaimini.py`: Chara Karakas, Karakamsha and Swamsha charts
   - `friendship.py`: Natural, temporal and five-fold combined planetary friendship
   - `kp.py`: KP sign lord, star lord, sub lord and sub-sub lord
+  - `shadbala.py`: Shadbala six-fold strength, Ishta and Kashta Phala
+  - `ghatak.py`: Ghataka Chakra and Favourable points
