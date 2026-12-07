@@ -187,7 +187,11 @@ def kala_context(jd_ut, lat, lon, utc_offset_hours):
         part = ((lmt_hours - 6.0) % 12.0) / 12.0
         vara_jd = jd_ut - ((lmt_hours - 6.0) % 24.0) / 24.0
     vara_lord = WEEKDAY_LORDS[_weekday(vara_jd + offset_days)]
-    hora_n = int(max(0.0, jd_ut - vara_jd) * 24.0)
+    if ok:
+        # Unequal horas: daytime and night are each split into 12 horas.
+        hora_n = min(11, int(part * 12)) + (0 if is_day else 12)
+    else:
+        hora_n = int(max(0.0, jd_ut - vara_jd) * 24.0)
     hora_lord = CHALDEAN[(CHALDEAN.index(vara_lord) + hora_n) % 7]
 
     day_no = int(math.floor(jd_ut + offset_days + 0.5)) - KALI_EPOCH_DAY
