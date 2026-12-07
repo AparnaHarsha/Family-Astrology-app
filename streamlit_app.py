@@ -56,7 +56,7 @@ from vedic_engine.jaimini import compute_karakamsha, karaka_table
 from vedic_engine.friendship import friendship_tables
 from vedic_engine.kp import kp_table
 from vedic_engine.shadbala import compute_shadbala, detail_table, ishta_kashta_table, summary_table
-from vedic_engine.ghatak import favourable_table, ghatak_table
+from vedic_engine.ghatak import favourable_table, ghatak_table, numerology_table
 from vedic_engine.transit import calculate_transits
 from vedic_engine.vargas import SHODASHAVARGA, VARGA_SIGNIFICATION
 from vedic_engine.yogas import CHECKED_YOGAS
@@ -795,7 +795,9 @@ if kundli:
             show_html(html_table(ghatak_table(moon["rasi"]), "rose"))
         with g2:
             show_html(section_header_html("🍀 Favourable Points", "mint", "From the lord of the Rashi and the Lagna"))
-            show_html(html_table(favourable_table(moon["rasi"], lagna["rasi"], chart["local_dt"].year), "mint"))
+            show_html(html_table(favourable_table(moon["rasi"], lagna["rasi"]), "mint"))
+            show_html(section_header_html("🔢 Numerology Points", "gold", "From the date of birth"))
+            show_html(html_table(numerology_table(chart["local_dt"].date()), "gold"))
         st.caption(
             "Ghatak: times and factors traditionally considered unfavourable for the native, from the Ghataka "
             "Chakra by Moon sign (texts differ slightly). Favourable points: number, day, gem, metal and colour "

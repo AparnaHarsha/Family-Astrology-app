@@ -17,7 +17,7 @@ GHATAKA = {
     "Tula": ("Magha", "Rikta (4, 9, 14)", "Thursday", "Shatabhisha", "Shukla", "Taitila", 4, "Kanya", "Meena"),
     "Vrischika": ("Ashwin", "Nanda (1, 6, 11)", "Friday", "Revati", "Vyatipata", "Gara", 1, "Vrischika", "Vrishabha"),
     "Dhanu": ("Shravana", "Jaya (3, 8, 13)", "Friday", "Bharani", "Vajra", "Taitila", 1, "Dhanu", "Mithuna"),
-    "Makara": ("Vaishakha", "Rikta (4, 9, 14)", "Tuesday", "Rohini", "Vaidhriti", "Shakuni", 4, "Kumbha", "Simha"),
+    "Makara": ("Vaishakha", "Rikta (4, 9, 14)", "Tuesday", "Rohini", "Ganda", "Shakuni", 4, "Kumbha", "Simha"),
     "Kumbha": ("Chaitra", "Jaya (3, 8, 13)", "Thursday", "Ardra", "Ganda", "Kimstughna", 3, "Mithuna", "Dhanu"),
     "Meena": ("Phalguna", "Purna (5, 10, 15)", "Friday", "Ashlesha", "Vajra", "Chatushpada", 4, "Kumbha", "Simha"),
 }
@@ -33,8 +33,9 @@ def ghatak_table(moon_rasi: str) -> pd.DataFrame:
         ("Bad Yoga", y),
         ("Bad Karana", k),
         ("Bad Prahar", str(p)),
-        ("Bad Lagna (same sex)", ls),
-        ("Bad Lagna (opposite sex)", lo),
+        ("Bad Lagna", ls),
+        ("Bad Rasi", lo),
+        ("Bad Planets", ", ".join(_short(q) for q in _ORDER if natural_score(RASI_LORDS[moon_rasi], q) < 0) or "—"),
     ]
     return pd.DataFrame([{"Ghatak": a, "Value": b} for a, b in items])
 
@@ -56,26 +57,13 @@ def _short(p: str) -> str:
     return p.split("(")[-1].rstrip(")")
 
 
-def _good_ages(number: int):
-    """Ages whose digits add up (repeatedly) to the lucky number, e.g. 8 -> 8, 17, 26, 35 ..."""
-    return [age for age in range(1, 91) if (age - 1) % 9 + 1 == number]
-
-
-def favourable_points(sign: str, birth_year: int | None = None) -> dict:
+def favourable_points(sign: str) -> dict:
     lord = RASI_LORDS[sign]
-    day, num, stone, sub, metal, colour, deity = _PLANET_INFO[lord]
+    day, _num, stone, sub, metal, colour, deity = _PLANET_INFO[lord]
     friends = [p for p in _ORDER if p != lord and natural_score(lord, p) > 0]
-    enemies = [p for p in _ORDER if natural_score(lord, p) < 0]
     friendly_signs = [s for s in RASIS if RASI_LORDS[s] in friends or RASI_LORDS[s] == lord]
     return {
         "Sign lord": _short(lord),
-        "Lucky number": str(num),
-        "Good numbers": ", ".join(str(_PLANET_INFO[p][1]) for p in friends) or "—",
-        "Numbers to avoid": ", ".join(str(_PLANET_INFO[p][1]) for p in enemies) or "—",
-        "Good years (age)": ", ".join(str(a) for a in _good_ages(num)),
-        "Good years (calendar)": (
-            ", ".join(str(birth_year + a) for a in _good_ages(num)) if birth_year else "—"
-        ),
         "Lucky days": ", ".join([day] + [_PLANET_INFO[p][0] for p in friends]),
         "Good planets": ", ".join([_short(lord)] + [_short(p) for p in friends]),
         "Friendly signs": ", ".join(friendly_signs),
@@ -87,12 +75,57 @@ def favourable_points(sign: str, birth_year: int | None = None) -> dict:
     }
 
 
-def favourable_table(moon_rasi: str, lagna_rasi: str, birth_year: int | None = None) -> pd.DataFrame:
-    by_moon = favourable_points(moon_rasi, birth_year)
-    by_lagna = favourable_points(lagna_rasi, birth_year)
+def favourable_table(moon_rasi: str, lagna_rasi: str) -> pd.DataFrame:
+    by_moon = favourable_points(moon_rasi)
+    by_lagna = favourable_points(lagna_rasi)
     return pd.DataFrame(
         [
             {"Point": k, f"By Rashi ({moon_rasi})": by_moon[k], f"By Lagna ({lagna_rasi})": by_lagna[k]}
             for k in by_moon
         ]
     )
+
+
+# --------------------------------------------------------------------------- Numerology from the date of birth
+
+NUMBER_PLANET = {
+    1: "Surya (Sun)",
+    2: "Chandra (Moon)",
+    3: "Guru (Jupiter)",
+    4: "Rahu",
+    5: "Budha (Mercury)",
+    6: "Shukra (Venus)",
+    7: "Ketu",
+    8: "Shani (Saturn)",
+    9: "Mangala (Mars)",
+}
+
+
+def _reduce(n: int) -> int:
+    """Add the digits repeatedly down to 1-9."""
+    return (n - 1) % 9 + 1 if n > 0 else 0
+
+
+def numerology_points(birth_date) -> dict:
+    birth_number = _reduce(birth_date.day)
+    lucky = _reduce(sum(int(c) for c in birth_date.strftime("%d%m%Y")))
+    planet = NUMBER_PLANET[lucky]
+    if planet in _PLANET_INFO:
+        good = sorted({lucky} | {n for n, p in NUMBER_PLANET.items() if p in _PLANET_INFO and natural_score(planet, p) > 0})
+        evil = sorted(n for n, p in NUMBER_PLANET.items() if p in _PLANET_INFO and natural_score(planet, p) < 0)
+    else:
+        good, evil = [lucky], []
+    first = birth_date.day if birth_date.day >= 10 else birth_date.day + 9
+    good_years = [first + 9 * i for i in range(5)]
+    return {
+        "Lucky number (destiny)": f"{lucky} ({_short(planet)})",
+        "Birth number": f"{birth_number} ({_short(NUMBER_PLANET[birth_number])})",
+        "Good numbers": ", ".join(map(str, good)),
+        "Evil numbers": ", ".join(map(str, evil)) or "—",
+        "Good years (age)": ", ".join(map(str, good_years)),
+        "Good years (calendar)": ", ".join(str(birth_date.year + a) for a in good_years),
+    }
+
+
+def numerology_table(birth_date) -> pd.DataFrame:
+    return pd.DataFrame([{"Point": k, "Value": v} for k, v in numerology_points(birth_date).items()])
