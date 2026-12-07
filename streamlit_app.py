@@ -35,6 +35,7 @@ from vedic_engine.location import (
     parse_coordinate,
     timezone_for,
 )
+from vedic_engine.north_indian_chart import build_north_indian_html
 from vedic_engine.south_indian_chart import (
     build_degree_grid_html,
     build_south_indian_html,
@@ -212,7 +213,7 @@ def kundli_file_bytes(kundli: dict) -> bytes:
 
 st.markdown(APP_CSS, unsafe_allow_html=True)
 
-_lang_spacer, _lang_col = st.columns([3, 1])
+_lang_spacer, _style_col, _lang_col = st.columns([2, 1, 1])
 with _lang_col:
     _lang_name = st.selectbox(
         "🌐 Language / ಭಾಷೆ / భాష / மொழி / भाषा",
@@ -221,6 +222,13 @@ with _lang_col:
     )
 LANG = LANGUAGES[_lang_name]
 set_lang(LANG)
+with _style_col:
+    CHART_STYLE = st.selectbox(
+        tr_text("chart_style", LANG),
+        options=["south", "north"],
+        format_func=lambda s: tr_text(f"style_{s}", LANG),
+        key="chart_style",
+    )
 
 
 def T(key: str) -> str:
@@ -443,7 +451,7 @@ if submitted:
 
 def render_chart(lagna_rasi, placements, title, degrees=None, flags=None, theme="cream", om=False):
     st.markdown(
-        build_south_indian_html(
+        (build_north_indian_html if CHART_STYLE == "north" else build_south_indian_html)(
             lagna_rasi=lagna_rasi,
             graha_placements=placements,
             chart_title=title,

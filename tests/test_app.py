@@ -29,6 +29,14 @@ def test_app_generates_and_renders_all_tabs():
     assert len(at.tabs) >= 14
     assert any("ॐ" in m.value and "<table" in m.value for m in at.markdown)  # Om on the Lagna chart
 
+    # North Indian chart style
+    at.selectbox(key="chart_style").set_value("north")
+    at = at.run()
+    assert not at.exception, at.exception
+    assert any("<svg" in m.value and "ॐ" in m.value for m in at.markdown)
+    at.selectbox(key="chart_style").set_value("south")
+    at = at.run()
+
     # Switch every language: the page must still render, with local sign names in the charts
     expected = {"ಕನ್ನಡ (Kannada)": "ಕರ್ಕಾಟಕ", "తెలుగు (Telugu)": "కర్కాటకం", "தமிழ் (Tamil)": "கடகம்", "हिन्दी (Hindi)": "कर्क"}
     for language, karka in expected.items():

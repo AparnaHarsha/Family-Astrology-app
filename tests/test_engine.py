@@ -228,3 +228,17 @@ def test_birth_detail_values_translate():
     assert L("Lahiri / Chitrapaksha (Default) — 23°35′", "kn") == "ಲಾಹಿರಿ / ಚಿತ್ರಪಕ್ಷ — 23°35′"
     assert L("Gold, Copper", "te") == "బంగారం, రాగి"
     assert month_label("Magha", "kn") == "ಮಾಘ" and L("Magha", "kn") == "ಮಘ"
+
+
+def test_north_indian_chart():
+    from vedic_engine.north_indian_chart import build_north_indian_html
+
+    out = build_north_indian_html(
+        "Karka", {"Karka": [("Shani (Saturn)", True)], "Simha": [("Surya (Sun)", False)]}, "Rashi (D-1)", om=True
+    )
+    assert "<svg" in out and "ॐ" in out and "North Indian Chart" in out
+    # House 1 (top diamond) shows sign 4 (Karka) in red; house 2 shows sign 5 (Simha)
+    assert 'x="200" y="182"' in out and ">4</text>" in out and ">5</text>" in out
+    assert "Sa*" in out and "Su" in out
+    hi = build_north_indian_html("Karka", {"Karka": [("Shani (Saturn)", False)]}, "Rashi (D-1)", lang="hi")
+    assert "उत्तर भारतीय चक्र" in hi
