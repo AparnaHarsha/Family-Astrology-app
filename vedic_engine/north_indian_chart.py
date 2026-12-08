@@ -41,7 +41,7 @@ def _house_tokens(rasi, lagna_rasi, graha_placements, graha_degrees, graha_flags
         nak = ""
         if graha_naks and graha_label in graha_naks:
             n, pada = graha_naks[graha_label]
-            nak = f"{_L(n)}-{pada}"
+            nak = f"{_L(n, lang)}-{pada}"
         deg = (graha_degrees or {}).get(graha_label, "")
         if graha_label == LAGNA:
             tokens.append((_gl("Lag", lang), "#b22222", deg, nak))

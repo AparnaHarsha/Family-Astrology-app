@@ -148,7 +148,7 @@ def build_south_indian_html(
                 if graha_naks and graha_label in graha_naks:
                     nak, pada = graha_naks[graha_label]
                     nak_html = (
-                        f"<div style='font-size:10px;color:#8a7660;line-height:1.15;'>{_L(nak)}-{pada}</div>"
+                        f"<div style='font-size:10px;color:#8a7660;line-height:1.15;'>{_L(nak, lang)}-{pada}</div>"
                     )
                 if graha_label == LAGNA:
                     lag_deg = (
