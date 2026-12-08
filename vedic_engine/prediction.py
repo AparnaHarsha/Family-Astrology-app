@@ -245,36 +245,78 @@ def predict_month(ctx: dict, year: int, month: int) -> dict:
     return _combine(samples)
 
 
-def predict_year(ctx: dict, year: int) -> dict:
-    monthly = [score_sample(ctx, _local_noon(ctx, year, m, 15), False) for m in range(1, 13)]
+def predict_year(ctx: dict, year: int, first_month: int = 1) -> dict:
+    """One calendar year (or its remaining months from first_month), sampled on the 15th of each month."""
+    month_numbers = list(range(first_month, 13))
+    monthly = [score_sample(ctx, _local_noon(ctx, year, m, 15), False) for m in month_numbers]
     result = _combine(monthly)
     result["months"] = [_combine([s]) for s in monthly]
+    result["month_numbers"] = month_numbers
+    result["year"] = year
     return result
 
 
-def predict_years(ctx: dict, start_year: int, count: int = 5) -> dict:
-    years = [predict_year(ctx, y) for y in range(start_year, start_year + count)]
+def predict_years(ctx: dict, start_year: int, first_month: int = 1, end_year: int | None = None) -> dict:
+    """From first_month of start_year to the end of end_year (default: 4 more years, e.g. Dec 2026 to 2030)."""
+    end_year = end_year if end_year is not None else start_year + 4
+    years = [predict_year(ctx, y, first_month if y == start_year else 1) for y in range(start_year, end_year + 1)]
     events = []
     # Antardasha changes: exact dates
-    start = _local_noon(ctx, start_year, 1, 1)
-    end = _local_noon(ctx, start_year + count, 1, 1)
+    start = _local_noon(ctx, start_year, first_month, 1)
+    end = _local_noon(ctx, end_year + 1, 1, 1)
     for md in ctx["periods"]:
         for ad in md["subs"]:
             if start <= ad["start"] < end:
                 events.append((ad["start"], ("ad", md["lord"], ad["lord"])))
     # Slow planets changing sign: month of change (from the monthly samples)
     prev = None
-    for y_idx, yr in enumerate(years):
-        for m_idx, mres in enumerate(yr["months"]):
+    for yr in years:
+        for m, mres in zip(yr["month_numbers"], yr["months"]):
             signs = mres["signs"]
             if prev is not None:
                 for pl in (JUPITER, SATURN, RAHU):
                     if signs[pl] != prev[pl]:
-                        when = _local_noon(ctx, start_year + y_idx, m_idx + 1, 15)
+                        when = _local_noon(ctx, yr["year"], m, 15)
                         events.append((when, ("sign", pl, signs[pl], _house(ctx["moon_idx"], signs[pl]))))
             prev = signs
     events.sort(key=lambda e: e[0])
     return {"years": years, "events": events}
+
+
+def period_label(res: dict, lang: str = "en") -> str:
+    """'2027', or 'December 2026' / 'September–December 2026' for a part year."""
+    months = res["month_numbers"]
+    if months[0] == 1 and months[-1] == 12:
+        return str(res["year"])
+    if len(months) == 1:
+        return f"{month_name(months[0], lang)} {res['year']}"
+    return f"{month_name(months[0], lang)}–{month_name(months[-1], lang)} {res['year']}"
+
+
+def dasha_spans(res: dict, lang: str = "en") -> list:
+    """Mahadasha › Antardasha running in each stretch of months: [(months text, chain)]."""
+    spans = []
+    for m, mres in zip(res["month_numbers"], res["months"]):
+        chain = dasha_chain(mres["path"], lang, 2)
+        if spans and spans[-1][2] == chain:
+            spans[-1][1] = m
+        else:
+            spans.append([m, m, chain])
+    out = []
+    for a, b, chain in spans:
+        months = month_name(a, lang) if a == b else f"{month_name(a, lang)}–{month_name(b, lang)}"
+        out.append((months, chain))
+    return out
+
+
+def best_and_care_months(res: dict, lang: str = "en", count: int = 2):
+    """Best months and months needing care, by the overall score."""
+    if len(res["months"]) < 4:
+        return [], []
+    ranked = sorted(zip(res["month_numbers"], res["months"]), key=lambda mr: mr[1]["overall"])
+    best = [month_name(m, lang) for m, r in reversed(ranked[-count:]) if stars(r["overall"]) >= 3]
+    care = [month_name(m, lang) for m, r in ranked[:count] if stars(r["overall"]) <= 3]
+    return best, care
 
 
 # ---------------------------------------------------------------------------
@@ -310,6 +352,25 @@ _TEXT.update({
     "pr_turning_note": ("Sign changes are to the nearest month.", "ರಾಶಿ ಬದಲಾವಣೆಗಳು ಹತ್ತಿರದ ತಿಂಗಳಿಗೆ.",
                         "రాశి మార్పులు సమీప నెలకు.", "ராசி மாற்றங்கள் அருகிலுள்ள மாதத்திற்கு.",
                         "राशि परिवर्तन निकटतम महीने तक।"),
+    "pr_pick_detail": ("Click a year to see its detailed prediction",
+                       "ವಿವರವಾದ ಭವಿಷ್ಯ ನೋಡಲು ವರ್ಷದ ಮೇಲೆ ಕ್ಲಿಕ್ ಮಾಡಿ",
+                       "వివరమైన ఫలాల కోసం సంవత్సరంపై క్లిక్ చేయండి",
+                       "விரிவான பலன்களுக்கு ஆண்டைக் கிளிக் செய்யுங்கள்",
+                       "विस्तृत भविष्यफल देखने के लिए वर्ष पर क्लिक करें"),
+    "pr_detail_title": ("Detailed prediction: {period}", "ವಿವರವಾದ ಭವಿಷ್ಯ: {period}", "వివరమైన ఫలాలు: {period}",
+                        "விரிவான பலன்கள்: {period}", "विस्तृत भविष्यफल: {period}"),
+    "pr_dasha_year": ("Dasha during this period", "ಈ ಅವಧಿಯ ದಶೆಗಳು", "ఈ కాలంలో దశలు", "இந்தக் காலத்தின் தசைகள்",
+                      "इस अवधि की दशाएँ"),
+    "pr_best_months": ("🌟 Best months: {months}", "🌟 ಉತ್ತಮ ತಿಂಗಳುಗಳು: {months}", "🌟 మంచి నెలలు: {months}",
+                       "🌟 சிறந்த மாதங்கள்: {months}", "🌟 सबसे अच्छे महीने: {months}"),
+    "pr_care_months": ("⚠️ Months needing care: {months}", "⚠️ ಎಚ್ಚರಿಕೆ ಬೇಕಾದ ತಿಂಗಳುಗಳು: {months}",
+                       "⚠️ జాగ్రత్త అవసరమైన నెలలు: {months}", "⚠️ கவனம் தேவைப்படும் மாதங்கள்: {months}",
+                       "⚠️ सावधानी वाले महीने: {months}"),
+    "pr_events_year": ("Changes during this period", "ಈ ಅವಧಿಯ ಬದಲಾವಣೆಗಳು", "ఈ కాలంలో మార్పులు",
+                       "இந்தக் காலத்தின் மாற்றங்கள்", "इस अवधि के बदलाव"),
+    "pr_no_events": ("No major dasha or sign changes in this period.", "ಈ ಅವಧಿಯಲ್ಲಿ ದೊಡ್ಡ ದಶಾ ಅಥವಾ ರಾಶಿ ಬದಲಾವಣೆಗಳಿಲ್ಲ.",
+                     "ఈ కాలంలో పెద్ద దశ లేదా రాశి మార్పులు లేవు.", "இந்தக் காலத்தில் பெரிய தசை அல்லது ராசி மாற்றங்கள் இல்லை.",
+                     "इस अवधि में कोई बड़ा दशा या राशि परिवर्तन नहीं।"),
     "pr_col_period": ("Period", "ಅವಧಿ", "కాలం", "காலம்", "अवधि"),
     "pr_col_dasha": ("Dasha", "ದಶೆ", "దశ", "தசை", "दशा"),
     "pr_why": ("Why", "ಕಾರಣ", "కారణం", "காரணம்", "कारण"),

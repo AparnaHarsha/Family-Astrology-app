@@ -295,3 +295,23 @@ def test_predictions(chart):
         assert event_text(f["events"][0], lang)
         assert len(summary_rows(y["months"], list(range(12)), lang)) == 12
     assert "Career" in cards_html(m, "en") and "ಆರೋಗ್ಯ" in cards_html(m, "kn")
+
+
+def test_five_year_from_current_month(chart):
+    from vedic_engine.prediction import (
+        best_and_care_months, build_context, dasha_spans, period_label, predict_years,
+    )
+
+    ctx = build_context(chart, swe.SIDM_LAHIRI, swe.MEAN_NODE)
+    # Dec 2026, then 2027, 2028, 2029, 2030
+    f = predict_years(ctx, 2026, first_month=12)
+    labels = [period_label(y) for y in f["years"]]
+    assert labels == ["December 2026", "2027", "2028", "2029", "2030"]
+    assert f["years"][0]["month_numbers"] == [12] and len(f["years"][1]["months"]) == 12
+    assert all(e[0].year >= 2026 and (e[0].year, e[0].month) >= (2026, 12) for e in f["events"])
+    assert period_label(f["years"][0], "kn") == "ಡಿಸೆಂಬರ್ 2026"
+    spans = dasha_spans(f["years"][1])
+    assert spans and all(" › " in chain for _, chain in spans)
+    best, care = best_and_care_months(f["years"][1])
+    assert len(best) <= 2 and len(care) <= 2
+    assert best_and_care_months(f["years"][0]) == ([], [])

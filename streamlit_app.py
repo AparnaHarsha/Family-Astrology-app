@@ -80,11 +80,14 @@ from vedic_engine.shadbala import (
 )
 from vedic_engine.ghatak import favourable_table, ghatak_table, numerology_table
 from vedic_engine.prediction import (
+    best_and_care_months,
     build_context as prediction_context,
     cards_html,
     dasha_chain,
+    dasha_spans,
     event_text,
     month_name,
+    period_label,
     predict_month,
     predict_year,
     predict_years,
@@ -685,15 +688,45 @@ if kundli:
 
         with p_5yr:
             pr_5 = st.selectbox(T("pr_from_year"), year_options, index=this_year, key="pr_5yr")
-            f_res = predict_years(pctx, pr_5)
-            year_labels = [str(pr_5 + i) for i in range(len(f_res["years"]))]
+            # This year starts from the current month (e.g. Dec 2026, then 2027 to 2030)
+            first_month = today.month if pr_5 == today.year else 1
+            f_res = predict_years(pctx, pr_5, first_month)
+            year_labels = [period_label(yr, LANG) for yr in f_res["years"]]
             show_html(section_header_html("📅 " + T("pr_years_table"), "teal"))
             show_html(html_table(pd.DataFrame(summary_rows(f_res["years"], year_labels, LANG, 2)), "teal"))
-            show_html(section_header_html("🔄 " + T("pr_turning"), "rose", T("pr_turning_note")))
-            st.markdown("\n".join(f"- {event_text(e, LANG)}" for e in f_res["events"]) or "—")
-            for label, yr in zip(year_labels, f_res["years"]):
-                with st.expander(f"{label} · {star_text(stars(yr['overall']))} · {dasha_chain(yr['path'], LANG, 2)}"):
-                    show_html(cards_html(yr, LANG))
+
+            # Pick a year for its detailed prediction
+            pick = st.radio(
+                "👉 " + T("pr_pick_detail"),
+                list(range(len(f_res["years"]))),
+                format_func=lambda i: f"{year_labels[i]}  {star_text(stars(f_res['years'][i]['overall']))}",
+                horizontal=True,
+                key="pr_5yr_pick",
+            )
+            yr = f_res["years"][pick]
+            show_html(section_header_html("🔮 " + t_fmt("pr_detail_title", LANG, period=year_labels[pick]), "rose"))
+            spans = dasha_spans(yr, LANG)
+            st.markdown(
+                f"**⏳ {T('pr_dasha_year')}**\n\n" + "\n".join(f"- {months}: **{chain}**" for months, chain in spans)
+            )
+            best, care = best_and_care_months(yr, LANG)
+            if best:
+                st.success(t_fmt("pr_best_months", LANG, months=", ".join(best)))
+            if care:
+                st.warning(t_fmt("pr_care_months", LANG, months=", ".join(care)))
+            show_html(cards_html(yr, LANG))
+            year_events = [e for e in f_res["events"] if e[0].year == yr["year"]]
+            st.markdown(f"**🔄 {T('pr_events_year')}**")
+            st.markdown("\n".join(f"- {event_text(e, LANG)}" for e in year_events) or T("pr_no_events"))
+            if len(yr["months"]) > 1:
+                show_html(section_header_html("🗓️ " + T("pr_months_table") + f" · {year_labels[pick]}", "gold"))
+                detail_rows = summary_rows(
+                    yr["months"], [month_name(m, LANG) for m in yr["month_numbers"]], LANG, 3
+                )
+                show_html(html_table(pd.DataFrame(detail_rows), "gold"))
+
+            show_html(section_header_html("🔄 " + T("pr_turning"), "teal", T("pr_turning_note")))
+            st.markdown("\n".join(f"- {event_text(e, LANG)}" for e in f_res["events"]) or T("pr_no_events"))
 
     with tab_birth:
         b1, b2 = st.columns(2)

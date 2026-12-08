@@ -34,6 +34,10 @@ def test_app_generates_and_renders_all_tabs():
     page = " ".join(m.value for m in at.markdown)
     assert "Career &amp; work" in page or "Career & work" in page
     assert "Month by month" in page and "Year by year" in page
+    assert "Detailed prediction" in page and any(r.key == "pr_5yr_pick" for r in at.radio)
+    at.radio(key="pr_5yr_pick").set_value(2)
+    at = at.run()
+    assert not at.exception, at.exception
 
     # North Indian chart style
     at.selectbox(key="chart_style").set_value("north")
