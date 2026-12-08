@@ -47,17 +47,17 @@ APP_CSS = """
    (no hidden ones off to the right), and the chosen one joins the panel below.
    Uses role="tab" selectors, which work in every Streamlit version. */
 .stTabs [role="tablist"] {
-  display: flex !important; flex-wrap: wrap !important; gap: 6px !important;
+  display: flex !important; flex-wrap: wrap !important; gap: 4px !important;
   overflow: visible !important; border-bottom: 3px solid #7B1E3A !important;
   padding: 4px 6px 0 6px !important; align-items: flex-end;
 }
 .stTabs [role="tab"] {
   background: #F8E9D2 !important; border: 1px solid #DDB27A !important; border-bottom: none !important;
-  border-radius: 10px 10px 0 0 !important; padding: 8px 14px !important; height: auto !important;
+  border-radius: 8px 8px 0 0 !important; padding: 4px 9px !important; min-height: 0 !important; height: auto !important;
   margin: 0 !important; color: #6B3A1E !important; font-weight: 600 !important; white-space: nowrap;
   box-shadow: 0 -1px 4px rgba(123,30,58,0.08); transition: background .15s, transform .15s;
 }
-.stTabs [role="tab"] p { font-weight: 600 !important; font-size: 0.95rem; }
+.stTabs [role="tab"] p { font-weight: 600 !important; font-size: 0.82rem !important; line-height: 1.3 !important; }
 .stTabs [role="tab"]:hover { background: #FCE0BC !important; color: #7B1E3A !important; transform: translateY(-2px); }
 .stTabs [role="tab"][aria-selected="true"] {
   background: linear-gradient(180deg, #7B1E3A, #9E2F2A) !important; color: #FFF6E5 !important;
@@ -72,7 +72,7 @@ APP_CSS = """
 }
 /* Tabs inside a tab (e.g. dasha periods) stay lighter */
 .stTabs .stTabs [role="tablist"] { border-bottom: 2px solid #C2410C !important; }
-.stTabs .stTabs [role="tab"] { padding: 5px 11px !important; }
+.stTabs .stTabs [role="tab"] { padding: 3px 8px !important; }
 .stTabs .stTabs [role="tab"][aria-selected="true"] { background: #C2410C !important; border-color: #C2410C !important; }
 
 /* Save button: quiet outline */
