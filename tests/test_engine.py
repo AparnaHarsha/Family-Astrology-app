@@ -381,13 +381,24 @@ def test_swipe_script_and_hint():
     assert all(t("swipe_hint", lang) for lang in ("en", "kn", "te", "ta", "hi"))
 
 
-def test_browser_store_payload_keeps_30_days():
-    from vedic_engine.browser_store import KEEP_DAYS, make_payload, read_payload
+def test_browser_store_locks_with_pin():
+    from vedic_engine.browser_store import (
+        KEEP_DAYS, lock, make_payload, new_key, read_payload, stored_state, unlock, valid_pin,
+    )
 
     inputs = {"name": "A", "birth_date": "1980-01-18", "birth_time": "18:40:00", "lat": 13.1, "lon": 77.2}
     day = datetime.date(2026, 12, 8)
-    text = make_payload(inputs, "English", "south", day)
-    assert read_payload(text, day)["inputs"] == inputs
-    assert read_payload(text, day + datetime.timedelta(days=KEEP_DAYS)) is not None
-    assert read_payload(text, day + datetime.timedelta(days=KEEP_DAYS + 1)) is None
-    assert read_payload("not json", day) is None and read_payload("", day) is None
+    plain = make_payload(inputs, "English", "south", day)
+    key, salt = new_key("4321")
+    blob = lock(plain, key, salt, day)
+    # The kept text does not show the birth details
+    assert "1980" not in blob and "18:40" not in blob and "A\"" not in blob
+    assert stored_state(blob, day) == "locked"
+    assert stored_state(blob, day + datetime.timedelta(days=KEEP_DAYS + 1)) == "remove"
+    assert stored_state(plain, day) == "remove"  # an old copy without a PIN is removed
+    assert stored_state("", day) == "none" and stored_state("junk", day) == "remove"
+    assert unlock(blob, "1234") is None
+    res = unlock(blob, "4321")
+    assert res and read_payload(res[0])["inputs"] == inputs and res[1] == key
+    assert valid_pin("1234") and valid_pin("12345678")
+    assert not valid_pin("123") and not valid_pin("12a4") and not valid_pin("123456789")

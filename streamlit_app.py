@@ -23,7 +23,9 @@ if getattr(sys, "_vedic_engine_stamp", None) != _engine_stamp:
 import streamlit.components.v1 as components
 
 from vedic_engine.app_style import APP_CSS, SWIPE_JS, hero_html
-from vedic_engine.browser_store import KEEP_DAYS, browser_store, make_payload, read_payload
+from vedic_engine.browser_store import (
+    KEEP_DAYS, MAX_TRIES, browser_store, lock, make_payload, new_key, read_payload, stored_state, unlock, valid_pin,
+)
 from vedic_engine.i18n import LANGUAGES
 from vedic_engine.i18n import rasi_label
 from vedic_engine.i18n import t as tr_text
@@ -266,35 +268,82 @@ def fill_form(inp: dict) -> None:
     ss.f_utc_offset = float(inp.get("utc_offset_hours", 5.5))
 
 
-# Keep the last kundli on this device, and bring it back if the app was closed by accident
+# Keep the last kundli on this device, locked with the person's PIN (see browser_store.py).
+# Nothing opens without the PIN; an old copy that is not PIN-locked is removed.
 _ss = st.session_state
+_today = datetime.date.today()
 _save = None
-if _ss.get("kundli"):
-    _save = make_payload(_ss.kundli["inputs"], _ss.get("ui_language"), _ss.get("chart_style"), datetime.date.today())
+if _ss.get("kundli") and _ss.get("store_key"):
+    _plain = make_payload(_ss.kundli["inputs"], _ss.get("ui_language"), _ss.get("chart_style"), _today)
+    if _plain != _ss.get("store_plain"):
+        _key, _salt = _ss.store_key
+        _ss.store_plain = _plain
+        _ss.store_blob = lock(_plain, _key, _salt, _today)
+    _save = _ss.store_blob
 _stored = browser_store(save=_save, clear=_ss.get("store_clear"))
-if _stored is not None and not _ss.get("restore_checked"):
-    _ss.restore_checked = True
-    _data = read_payload(_stored, datetime.date.today()) if _stored and not _ss.get("kundli") else None
-    if _data:
-        try:
-            _ss.kundli = build_kundli(dict(_data["inputs"]))
-            fill_form(_data["inputs"])
-            if _data.get("lang") in LANGUAGES:
-                _ss.ui_language = _data["lang"]
-            if _data.get("style") in ("south", "north"):
-                _ss.chart_style = _data["style"]
-            _ss.restored_on = _data["saved_on"]
-            _ss.gen_count = _ss.get("gen_count", 0) + 1
-            st.rerun()
-        except Exception:
-            _ss.pop("kundli", None)
+if _stored is not None and "stored_at_open" not in _ss:
+    _ss.stored_at_open = _stored
+    if stored_state(_stored, _today) == "remove":
+        _ss.store_clear = "old-" + datetime.datetime.now().isoformat()
+        _ss.stored_at_open = ""
 
 
 def forget_saved() -> None:
     """Remove the kept copy from this device, and the chart on screen."""
-    st.session_state.store_clear = datetime.datetime.now().isoformat()
-    st.session_state.pop("kundli", None)
-    st.session_state.pop("restored_on", None)
+    ss = st.session_state
+    ss.store_clear = datetime.datetime.now().isoformat()
+    ss.stored_at_open = ""
+    for k in ("kundli", "restored_on", "store_key", "store_plain", "store_blob"):
+        ss.pop(k, None)
+
+
+def unlock_saved() -> None:
+    """Open the kept kundli with the PIN. Too many wrong tries remove it."""
+    ss = st.session_state
+    pin = ss.get("unlock_pin", "")
+    ss.unlock_pin = ""
+    res = unlock(ss.get("stored_at_open", ""), pin) if valid_pin(pin) else None
+    data = read_payload(res[0]) if res else None
+    if not data:
+        ss.unlock_tries = ss.get("unlock_tries", 0) + 1
+        left = MAX_TRIES - ss.unlock_tries
+        if left <= 0:
+            forget_saved()
+            ss.unlock_tries = 0
+            ss.pin_msg = ("error", "pin_wiped", {})
+        else:
+            ss.pin_msg = ("error", "pin_wrong", {"left": left})
+        return
+    ss.unlock_tries = 0
+    try:
+        ss.kundli = build_kundli(dict(data["inputs"]))
+    except Exception:
+        forget_saved()
+        return
+    fill_form(data["inputs"])
+    if data.get("lang") in LANGUAGES:
+        ss.ui_language = data["lang"]
+    if data.get("style") in ("south", "north"):
+        ss.chart_style = data["style"]
+    ss.store_key = (res[1], res[2])
+    ss.store_plain = None
+    ss.restored_on = True
+    ss.gen_count = ss.get("gen_count", 0) + 1
+
+
+def keep_saved() -> None:
+    """Start keeping the kundli on this device, locked with a newly chosen PIN."""
+    ss = st.session_state
+    p1, p2 = ss.get("keep_pin", ""), ss.get("keep_pin2", "")
+    ss.keep_pin = ss.keep_pin2 = ""
+    if not valid_pin(p1):
+        ss.pin_msg = ("error", "pin_bad", {})
+    elif p1 != p2:
+        ss.pin_msg = ("error", "pin_mismatch", {})
+    else:
+        ss.store_key = new_key(p1)
+        ss.store_plain = None
+        ss.pin_msg = ("success", "kept_ok", {"days": KEEP_DAYS})
 
 
 st.markdown(APP_CSS, unsafe_allow_html=True)
@@ -356,6 +405,21 @@ st.markdown(
 
 has_kundli = bool(st.session_state.get("kundli"))
 
+if st.session_state.get("pin_msg"):
+    _kind, _msg_key, _kw = st.session_state.pop("pin_msg")
+    getattr(st, _kind)(t_fmt(_msg_key, LANG, **_kw))
+
+# A kundli kept on this device opens only with its PIN
+if (not has_kundli and not st.session_state.get("store_key")
+        and stored_state(st.session_state.get("stored_at_open"), _today) == "locked"):
+    with st.form("unlock_form"):
+        st.markdown(f"**{T('unlock_title')}**")
+        st.text_input(T("pin_label"), type="password", max_chars=8, key="unlock_pin")
+        _u1, _u2 = st.columns(2)
+        _u1.form_submit_button("🔓 " + T("unlock_btn"), on_click=unlock_saved, type="primary",
+                               use_container_width=True)
+        _u2.form_submit_button("🗑️ " + T("forget_saved"), on_click=forget_saved, use_container_width=True)
+
 # Small row: open a saved kundli / save the current one
 o1, o2, _o3 = st.columns([1, 1, 2])
 with o1:
@@ -387,6 +451,16 @@ with o2:
             help=T("save_help"),
             use_container_width=True,
         )
+with _o3:
+    if has_kundli and st.session_state.get("store_key"):
+        st.caption(T("kept_note"))
+    elif has_kundli:
+        with st.popover(T("keep_btn"), use_container_width=True):
+            st.caption(T("keep_help"))
+            with st.form("keep_form"):
+                st.text_input(T("pin_label"), type="password", max_chars=8, key="keep_pin")
+                st.text_input(T("pin_again"), type="password", max_chars=8, key="keep_pin2")
+                st.form_submit_button("🔒 " + T("keep_go"), on_click=keep_saved, type="primary")
 
 # Birth details: open until a chart is made, then folded away (click to change details)
 # The invisible mark changes after each new chart, so the box always folds again.
@@ -398,7 +472,7 @@ details_box = st.expander(
 if st.session_state.get("restored_on"):
     st.success(t_fmt("restored_msg", LANG, days=KEEP_DAYS))
     st.session_state.pop("restored_on")
-if has_kundli:
+if has_kundli and st.session_state.get("store_key"):
     details_box.button("🗑️ " + T("forget_saved"), on_click=forget_saved, help=T("forget_help"), key="forget_saved")
 details_box.markdown(f"**{T('quick_jump')}**")
 j1, j2, j3, j4 = details_box.columns(4)

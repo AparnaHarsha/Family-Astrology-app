@@ -57,6 +57,12 @@ def test_app_generates_and_renders_all_tabs():
     at = at.run()
     page = " ".join(m.value for m in at.markdown)
     assert "fva-swipe-hint" in page
+    # Keep the kundli on this device with a PIN
+    at.text_input(key="keep_pin").set_value("2468")
+    at.text_input(key="keep_pin2").set_value("2468")
+    at = next(b for b in at.button if "Lock and keep" in b.label).click().run()
+    assert not at.exception, at.exception
+    assert at.session_state["store_key"] and at.session_state["kundli"]
     assert any(b.key == "forget_saved" for b in at.button)
     assert at.session_state["f_city"]  # boxes keep their values
     assert "Sade Sati" in page and "Ashtama Shani" in page and "Shashtashtama Shani" in page
