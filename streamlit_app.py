@@ -23,6 +23,7 @@ if getattr(sys, "_vedic_engine_stamp", None) != _engine_stamp:
 import streamlit.components.v1 as components
 
 from vedic_engine.app_style import APP_CSS, SWIPE_JS, hero_html
+from vedic_engine.browser_store import KEEP_DAYS, browser_store, make_payload, read_payload
 from vedic_engine.i18n import LANGUAGES
 from vedic_engine.i18n import rasi_label
 from vedic_engine.i18n import t as tr_text
@@ -232,6 +233,70 @@ def kundli_file_bytes(kundli: dict) -> bytes:
     return json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
 
 
+# Starting values of the birth-details boxes (kept here, not in the widgets, so a restored
+# or loaded kundli can fill the boxes without Streamlit warnings)
+for _k, _v in (("f_time", datetime.time(12, 0)), ("f_seconds", 0), ("f_city", DEFAULT_CITY),
+               ("f_utc_offset", 5.5), ("f_manual_coords", True)):
+    st.session_state.setdefault(_k, _v)
+
+
+def fill_form(inp: dict) -> None:
+    """Put a kundli's birth details back into the boxes, so changing them starts from there."""
+    ss = st.session_state
+    d = datetime.date.fromisoformat(inp["birth_date"])
+    tm = datetime.time.fromisoformat(inp["birth_time"])
+    name = inp.get("name") or ""
+    ss.f_name = "" if name == "Family Member" else name
+    ss.birth_year, ss.birth_month, ss.birth_day = d.year, d.month, d.day
+    ss.f_time, ss.f_seconds = tm.replace(second=0), tm.second
+    ss.f_city = inp.get("city_query") or inp.get("address") or ""
+    ss.f_pincode = inp.get("pincode") or ""
+    lat_txt = format_coordinate(float(inp["lat"]), True)
+    lon_txt = format_coordinate(float(inp["lon"]), False)
+    ss.f_lat, ss.f_lon = lat_txt, lon_txt
+    ss.coords_city, ss.coords_lat, ss.coords_lon = ss.f_city, lat_txt, lon_txt
+    ss.f_manual_coords = inp.get("coords_source", "manual") == "manual"
+    if inp.get("ayanamsa") in AYANAMSA_OPTIONS:
+        ss.f_ayanamsa = inp["ayanamsa"]
+    if inp.get("node_mode") in NODE_MODE_OPTIONS:
+        ss.f_node = inp["node_mode"]
+    if inp.get("dst") in ("auto", "yes", "no"):
+        ss.f_dst = inp["dst"]
+    ss.f_manual_tz = bool(inp.get("use_manual_tz"))
+    ss.f_utc_offset = float(inp.get("utc_offset_hours", 5.5))
+
+
+# Keep the last kundli on this device, and bring it back if the app was closed by accident
+_ss = st.session_state
+_save = None
+if _ss.get("kundli"):
+    _save = make_payload(_ss.kundli["inputs"], _ss.get("ui_language"), _ss.get("chart_style"), datetime.date.today())
+_stored = browser_store(save=_save, clear=_ss.get("store_clear"))
+if _stored is not None and not _ss.get("restore_checked"):
+    _ss.restore_checked = True
+    _data = read_payload(_stored, datetime.date.today()) if _stored and not _ss.get("kundli") else None
+    if _data:
+        try:
+            _ss.kundli = build_kundli(dict(_data["inputs"]))
+            fill_form(_data["inputs"])
+            if _data.get("lang") in LANGUAGES:
+                _ss.ui_language = _data["lang"]
+            if _data.get("style") in ("south", "north"):
+                _ss.chart_style = _data["style"]
+            _ss.restored_on = _data["saved_on"]
+            _ss.gen_count = _ss.get("gen_count", 0) + 1
+            st.rerun()
+        except Exception:
+            _ss.pop("kundli", None)
+
+
+def forget_saved() -> None:
+    """Remove the kept copy from this device, and the chart on screen."""
+    st.session_state.store_clear = datetime.datetime.now().isoformat()
+    st.session_state.pop("kundli", None)
+    st.session_state.pop("restored_on", None)
+
+
 st.markdown(APP_CSS, unsafe_allow_html=True)
 
 _lang_spacer, _style_col, _lang_col = st.columns([2, 1, 1])
@@ -303,6 +368,7 @@ with o1:
                 if not isinstance(data, dict) or data.get("app") != KUNDLI_FILE_APP:
                     raise ValueError("this is not a kundli file from this app")
                 st.session_state.kundli = build_kundli(dict(data["inputs"]))
+                fill_form(data["inputs"])
                 _loaded = True
             except Exception as exc:
                 st.error(f"Could not load this file: {exc}")
@@ -329,6 +395,11 @@ details_box = st.expander(
     (T("edit_details") if has_kundli else T("enter_details")) + _fold, expanded=not has_kundli
 )
 
+if st.session_state.get("restored_on"):
+    st.success(t_fmt("restored_msg", LANG, days=KEEP_DAYS))
+    st.session_state.pop("restored_on")
+if has_kundli:
+    details_box.button("🗑️ " + T("forget_saved"), on_click=forget_saved, help=T("forget_help"), key="forget_saved")
 details_box.markdown(f"**{T('quick_jump')}**")
 j1, j2, j3, j4 = details_box.columns(4)
 j1.button(f"-100 {T('yrs')}", on_click=shift_years, args=(-100,), use_container_width=True, key="jump_m100")
@@ -408,7 +479,6 @@ with details_box.form("birth_details_form"):
     with t_col1:
         birth_time_hm = st.time_input(
             T("time"),
-            value=datetime.time(12, 0),
             step=datetime.timedelta(minutes=1),
             key="f_time",
         )
@@ -417,7 +487,6 @@ with details_box.form("birth_details_form"):
             T("seconds"),
             min_value=0,
             max_value=59,
-            value=0,
             step=1,
             key="f_seconds",
         )
@@ -425,7 +494,6 @@ with details_box.form("birth_details_form"):
 
     birth_city = st.text_input(
         T("city"),
-        value=DEFAULT_CITY,
         placeholder="e.g., Bengaluru, India",
         key="f_city",
     )
@@ -461,12 +529,11 @@ with details_box.form("birth_details_form"):
                 T("utc_offset"),
                 min_value=-12.0,
                 max_value=14.0,
-                value=5.5,
                 step=0.25,
                 key="f_utc_offset",
             )
         with o_col2:
-            use_manual_coords = st.checkbox(T("manual_coords"), value=True, key="f_manual_coords")
+            use_manual_coords = st.checkbox(T("manual_coords"), key="f_manual_coords")
             c_lat, c_lon = st.columns(2)
             with c_lat:
                 manual_lat_text = st.text_input(

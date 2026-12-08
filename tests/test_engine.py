@@ -379,3 +379,15 @@ def test_swipe_script_and_hint():
     assert "touchstart" in SWIPE_JS and "touchend" in SWIPE_JS and "pointerdown" in SWIPE_JS and "__fvaSwipe" in SWIPE_JS
     assert ".fva-swipe-hint" in APP_CSS and "any-pointer: coarse" in APP_CSS
     assert all(t("swipe_hint", lang) for lang in ("en", "kn", "te", "ta", "hi"))
+
+
+def test_browser_store_payload_keeps_30_days():
+    from vedic_engine.browser_store import KEEP_DAYS, make_payload, read_payload
+
+    inputs = {"name": "A", "birth_date": "1980-01-18", "birth_time": "18:40:00", "lat": 13.1, "lon": 77.2}
+    day = datetime.date(2026, 12, 8)
+    text = make_payload(inputs, "English", "south", day)
+    assert read_payload(text, day)["inputs"] == inputs
+    assert read_payload(text, day + datetime.timedelta(days=KEEP_DAYS)) is not None
+    assert read_payload(text, day + datetime.timedelta(days=KEEP_DAYS + 1)) is None
+    assert read_payload("not json", day) is None and read_payload("", day) is None

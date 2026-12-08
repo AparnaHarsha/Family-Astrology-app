@@ -57,6 +57,8 @@ def test_app_generates_and_renders_all_tabs():
     at = at.run()
     page = " ".join(m.value for m in at.markdown)
     assert "fva-swipe-hint" in page
+    assert any(b.key == "forget_saved" for b in at.button)
+    assert at.session_state["f_city"]  # boxes keep their values
     assert "Sade Sati" in page and "Ashtama Shani" in page and "Shashtashtama Shani" in page
 
     # North Indian chart style

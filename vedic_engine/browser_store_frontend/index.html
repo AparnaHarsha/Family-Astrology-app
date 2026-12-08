@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="margin:0">
+<script>
+// Keeps the last kundli's birth details in this device's browser storage, so they survive
+// the app being closed or the page reloading. Nothing is sent anywhere else.
+var KEY = "fva_last_kundli", sent = false, lastSave = null, lastClear = null;
+
+function post(type, extra) {
+  var msg = {isStreamlitMessage: true, type: type};
+  for (var k in (extra || {})) msg[k] = extra[k];
+  window.parent.postMessage(msg, "*");
+}
+
+window.addEventListener("message", function (ev) {
+  var d = ev.data;
+  if (!d || d.type !== "streamlit:render") return;
+  var a = d.args || {};
+  try {
+    if (a.clear && a.clear !== lastClear) { lastClear = a.clear; localStorage.removeItem(KEY); }
+    if (a.save && a.save !== lastSave) { lastSave = a.save; localStorage.setItem(KEY, a.save); }
+  } catch (e) {}
+  if (!sent) {
+    sent = true;
+    var v = "";
+    try { v = localStorage.getItem(KEY) || ""; } catch (e) {}
+    post("streamlit:setComponentValue", {value: v, dataType: "json"});
+  }
+});
+
+post("streamlit:componentReady", {apiVersion: 1});
+post("streamlit:setFrameHeight", {height: 0});
+</script>
+</body>
+</html>
