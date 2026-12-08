@@ -211,26 +211,55 @@ SWIPE_JS = """
     if (scrollsSideways(el)) return;
     var box = outerTabs(el);
     if (!box) return;
-    var tabs = Array.prototype.slice.call(box.querySelector('[role="tablist"]').querySelectorAll('[role="tab"]'));
-    var cur = tabs.findIndex(function (b) { return b.getAttribute('aria-selected') === 'true'; });
-    var next = cur + (dx < 0 ? 1 : -1);
-    if (cur < 0 || next < 0 || next >= tabs.length) return;
+    var dir = dx < 0 ? 1 : -1;
+    // In Predictions, a swipe first moves through Monthly, Yearly, 5 Years and Shani periods;
+    // past the last (or before the first) of those it moves to the next (or previous) topic.
+    var outerSel = tabsOf(box)[selectedIndex(box)];
+    if (outerSel && outerSel.textContent.indexOf('\uD83D\uDD2E') >= 0) {
+      var inner = visibleInnerTabs(box);
+      if (inner && move(inner, dir)) return;
+    }
+    move(box, dir);
+  }
+
+  function tabsOf(b) {
+    return Array.prototype.slice.call(b.querySelector('[role="tablist"]').querySelectorAll('[role="tab"]'));
+  }
+  function selectedIndex(b) {
+    return tabsOf(b).findIndex(function (t) { return t.getAttribute('aria-selected') === 'true'; });
+  }
+  function nearestTabs(el) {
+    for (el = el.parentElement; el && el !== doc.body; el = el.parentElement) {
+      if (el.classList && el.classList.contains('stTabs')) return el;
+    }
+    return null;
+  }
+  function visibleInnerTabs(b) {
+    var all = b.querySelectorAll('.stTabs');
+    for (var i = 0; i < all.length; i++) if (all[i].offsetParent !== null) return all[i];
+    return null;
+  }
+
+  function move(b, dir) {
+    var tabs = tabsOf(b), cur = selectedIndex(b), next = cur + dir;
+    if (cur < 0 || next < 0 || next >= tabs.length) return false;
     tabs[next].click();
     tabs[next].scrollIntoView({block: 'nearest', inline: 'center'});
     setTimeout(function () {
-      var panels = box.querySelectorAll('[role="tabpanel"]');
+      var panels = b.querySelectorAll('[role="tabpanel"]');
       for (var i = 0; i < panels.length; i++) {
         var p = panels[i];
-        if (outerTabs(p) === box && !p.hidden && p.offsetParent !== null) {
+        if (nearestTabs(p) === b && !p.hidden && p.offsetParent !== null) {
           p.classList.remove('fva-in-left', 'fva-in-right');
           void p.offsetWidth;
-          p.classList.add(dx < 0 ? 'fva-in-left' : 'fva-in-right');
+          p.classList.add(dir > 0 ? 'fva-in-left' : 'fva-in-right');
           break;
         }
       }
-      var bar = box.querySelector('[role="tablist"]');
+      var bar = b.querySelector('[role="tablist"]');
       if (bar.getBoundingClientRect().top < 0) bar.scrollIntoView({behavior: 'smooth', block: 'start'});
     }, 60);
+    return true;
   }
 })();
 </script>
