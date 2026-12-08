@@ -315,3 +315,18 @@ def test_five_year_from_current_month(chart):
     best, care = best_and_care_months(f["years"][1])
     assert len(best) <= 2 and len(care) <= 2
     assert best_and_care_months(f["years"][0]) == ([], [])
+
+
+def test_chart_shows_nakshatra_pada_in_given_order():
+    from vedic_engine.north_indian_chart import build_north_indian_html
+    from vedic_engine.south_indian_chart import build_south_indian_html
+
+    placements = {"Makara": [("Budha (Mercury)", False), ("Surya (Sun)", False), ("Chandra (Moon)", False)]}
+    naks = {"Budha (Mercury)": ("Uttara Ashadha", 2), "Surya (Sun)": ("Uttara Ashadha", 3),
+            "Chandra (Moon)": ("Shravana", 1), "Lagna (Ascendant)": ("Pushya", 4)}
+    for build in (build_south_indian_html, build_north_indian_html):
+        out = build("Karka", placements, "Rashi (D-1)", graha_naks=naks)
+        assert out.index("Uttara Ashadha-2") < out.index("Uttara Ashadha-3") < out.index("Shravana-1")
+        assert "Pushya-4" in out
+        kn = build("Karka", placements, "Rashi (D-1)", graha_naks=naks, lang="kn")
+        assert "Uttara Ashadha" not in kn

@@ -26,6 +26,7 @@ GRAHA_COLORS = {
 }
 
 OUTER_SHORT = {"Uranus": "Ur", "Neptune": "Ne", "Pluto": "Pl"}
+LAGNA = "Lagna (Ascendant)"
 
 
 def _dms_whole(deg: float) -> str:
@@ -97,7 +98,9 @@ def build_south_indian_html(
     theme: str = "cream",
     om: bool = False,
     lang: str = "en",
+    graha_naks: dict | None = None,
 ) -> str:
+    """graha_naks: {label: (nakshatra, pada)} shown under each graha. Grahas appear in the order given."""
     th = CHART_THEMES.get(theme, CHART_THEMES["cream"])
     cell_style = (
         f"border: 1px solid {th['border']}; width: 25%; height: 96px; "
@@ -136,16 +139,28 @@ def build_south_indian_html(
 
             _, _, rasi_name = cell
             house_num = ((RASIS.index(rasi_name) - lagna_idx) % 12) + 1
+            occupants = list(graha_placements.get(rasi_name, []))
+            if lagna_rasi == rasi_name and not any(lbl == LAGNA for lbl, _ in occupants):
+                occupants.insert(0, (LAGNA, False))
             tokens = []
-            if lagna_rasi == rasi_name:
-                lag_deg = (
-                    f" <span style='color:#888;font-weight:400;font-size:11px;'>{graha_degrees['Lagna (Ascendant)']}</span>"
-                    if graha_degrees and "Lagna (Ascendant)" in graha_degrees
-                    else ""
-                )
-                tokens.append(f'<strong style="color:#b22222;">{_gl("Lag", lang)}</strong>{lag_deg}')
-
-            for graha_label, is_retro in graha_placements.get(rasi_name, []):
+            for graha_label, is_retro in occupants:
+                nak_html = ""
+                if graha_naks and graha_label in graha_naks:
+                    nak, pada = graha_naks[graha_label]
+                    nak_html = (
+                        f"<div style='font-size:10px;color:#8a7660;line-height:1.15;'>{_L(nak)}-{pada}</div>"
+                    )
+                if graha_label == LAGNA:
+                    lag_deg = (
+                        f" <span style='color:#888;font-weight:400;font-size:11px;'>{graha_degrees[LAGNA]}</span>"
+                        if graha_degrees and LAGNA in graha_degrees
+                        else ""
+                    )
+                    tokens.append(
+                        f'<div style="margin-bottom:2px;"><strong style="color:#b22222;">{_gl("Lag", lang)}</strong>'
+                        f"{lag_deg}{nak_html}</div>"
+                    )
+                    continue
                 short = _gl(GRAHA_SHORT.get(graha_label, graha_label[:2]), lang)
                 suffix = "*" if is_retro else ""
                 extra = [FLAG_SYMBOLS[f] for f in (graha_flags or {}).get(graha_label, []) if f in FLAG_SYMBOLS]
@@ -161,10 +176,11 @@ def build_south_indian_html(
                 )
                 color = GRAHA_COLORS.get(graha_label, "#333")
                 tokens.append(
-                    f"<span style='color:{color};font-weight:600;'>{short}{suffix}</span>{deg_html}"
+                    f"<div style='margin-bottom:2px;'><span style='color:{color};font-weight:600;'>{short}{suffix}</span>"
+                    f"{deg_html}{nak_html}</div>"
                 )
 
-            occupants_html = "<br>".join(tokens) if tokens else '<span style="color:#bbb;">—</span>'
+            occupants_html = "".join(tokens) if tokens else '<span style="color:#bbb;">—</span>'
             lagna_border = "box-shadow: inset 0 0 0 2px #b22222;" if lagna_rasi == rasi_name else ""
             house_color = "#b22222" if house_num == 1 else "#9c8568"
             house_badge = (

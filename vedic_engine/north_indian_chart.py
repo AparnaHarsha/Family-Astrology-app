@@ -28,19 +28,29 @@ TRIANGLES = {2, 3, 5, 6, 8, 9, 11, 12}
 LAGNA_DIAMOND = "200,0 300,100 200,200 100,100"
 
 
-def _house_tokens(rasi, lagna_rasi, graha_placements, graha_degrees, graha_flags, lang):
-    """List of (text, colour, small_text) for everything in one sign."""
+LAGNA = "Lagna (Ascendant)"
+
+
+def _house_tokens(rasi, lagna_rasi, graha_placements, graha_degrees, graha_flags, lang, graha_naks=None):
+    """List of (text, colour, small_text, nakshatra_text) for everything in one sign, in the order given."""
+    occupants = list(graha_placements.get(rasi, []))
+    if rasi == lagna_rasi and not any(lbl == LAGNA for lbl, _ in occupants):
+        occupants.insert(0, (LAGNA, False))
     tokens = []
-    if rasi == lagna_rasi:
-        deg = (graha_degrees or {}).get("Lagna (Ascendant)", "")
-        tokens.append((_gl("Lag", lang), "#b22222", deg))
-    for graha_label, is_retro in graha_placements.get(rasi, []):
+    for graha_label, is_retro in occupants:
+        nak = ""
+        if graha_naks and graha_label in graha_naks:
+            n, pada = graha_naks[graha_label]
+            nak = f"{_L(n)}-{pada}"
+        deg = (graha_degrees or {}).get(graha_label, "")
+        if graha_label == LAGNA:
+            tokens.append((_gl("Lag", lang), "#b22222", deg, nak))
+            continue
         short = _gl(GRAHA_SHORT.get(graha_label, graha_label[:2]), lang)
         marks = ("*" if is_retro else "") + "".join(
             FLAG_SYMBOLS[f] for f in (graha_flags or {}).get(graha_label, []) if f in FLAG_SYMBOLS
         )
-        deg = (graha_degrees or {}).get(graha_label, "")
-        tokens.append((short + marks, GRAHA_COLORS.get(graha_label, "#333"), deg))
+        tokens.append((short + marks, GRAHA_COLORS.get(graha_label, "#333"), deg, nak))
     return tokens
 
 
@@ -50,17 +60,32 @@ def _house_text(house, tokens):
         return ""
     x, y = HOUSE_CENTER[house]
     small = house in TRIANGLES
+    with_nak = any(tok[3] for tok in tokens)
     font = 11.5 if small else 13
+    if with_nak:
+        font -= 1.5 if len(tokens) <= 2 else 2.5
     line_h = font + 2
-    # Two tokens per line when a triangle gets crowded
-    per_line = 2 if small and len(tokens) > 3 else 1
-    lines = [tokens[i : i + per_line] for i in range(0, len(tokens), per_line)]
+    # Each line: list of (text, colour, degree, is_nakshatra_line)
+    lines = []
+    if with_nak:
+        for txt, colour, deg, nak in tokens:
+            lines.append([(txt, colour, deg, False)])
+            if nak:
+                lines.append([(nak, "#8a7660", "", True)])
+    else:
+        # Two tokens per line when a triangle gets crowded
+        per_line = 2 if small and len(tokens) > 3 else 1
+        for i in range(0, len(tokens), per_line):
+            lines.append([(txt, colour, deg, False) for txt, colour, deg, _ in tokens[i : i + per_line]])
     top = y - (len(lines) - 1) * line_h / 2
     out = []
     for i, line in enumerate(lines):
         spans = []
-        for j, (txt, colour, deg) in enumerate(line):
+        for j, (txt, colour, deg, is_nak) in enumerate(line):
             gap = " " if j else ""
+            if is_nak:
+                spans.append(f'<tspan fill="{colour}" font-size="{font - 2}">{html.escape(txt)}</tspan>')
+                continue
             spans.append(f'<tspan fill="{colour}" font-weight="700">{gap}{html.escape(txt)}</tspan>')
             if deg:
                 spans.append(f'<tspan fill="#666" font-size="{font - 2.5}"> {html.escape(str(deg))}</tspan>')
@@ -81,6 +106,7 @@ def build_north_indian_html(
     theme: str = "cream",
     om: bool = False,
     lang: str = "en",
+    graha_naks: dict | None = None,
 ) -> str:
     th = CHART_THEMES.get(theme, CHART_THEMES["cream"])
     lagna_idx = RASIS.index(lagna_rasi) if lagna_rasi in RASIS else 0
@@ -101,7 +127,7 @@ def build_north_indian_html(
             f'<text x="{nx}" y="{ny}" text-anchor="middle" dominant-baseline="middle" font-size="12" '
             f'font-weight="700" fill="{colour}">{RASIS.index(rasi) + 1}</text>'
         )
-        tokens = _house_tokens(rasi, lagna_rasi, graha_placements, graha_degrees, graha_flags, lang)
+        tokens = _house_tokens(rasi, lagna_rasi, graha_placements, graha_degrees, graha_flags, lang, graha_naks)
         parts.append(_house_text(house, tokens))
 
     om_html = '<span style="font-family:serif;font-size:22px;color:#c2410c;margin-right:6px;">ॐ</span>' if om else ""

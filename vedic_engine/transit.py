@@ -58,7 +58,7 @@ def calculate_transits(
     rahu_lon = bodies[-1][1]
     bodies.append(("Ketu (South Node)", (rahu_lon + 180.0) % 360.0, True))
 
-    rows, placements = [], {}
+    rows, placements, lons, naks = [], {}, {}, {}
     saturn_from_moon = None
     for label, lon, retro in bodies:
         idx, rasi, deg = get_rasi_from_longitude(lon)
@@ -67,6 +67,8 @@ def calculate_transits(
         if label == "Shani (Saturn)":
             saturn_from_moon = h_moon
         placements.setdefault(rasi, []).append((label, retro))
+        lons[label] = lon
+        naks[label] = (nak, pada)
         rows.append(
             {
                 "Graha": label,
@@ -83,6 +85,8 @@ def calculate_transits(
         "when_utc": when_utc,
         "table": pd.DataFrame(rows),
         "placements": placements,
+        "lons": lons,
+        "naks": naks,
         "saturn_from_moon": saturn_from_moon,
         "saturn_status": saturn_phase(saturn_from_moon),
     }

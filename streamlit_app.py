@@ -551,7 +551,45 @@ if submitted:
     st.rerun()
 
 
-def render_chart(lagna_rasi, placements, title, degrees=None, flags=None, theme="cream", om=False):
+# Natal longitudes and (nakshatra, pada) of the kundli being shown; set once the chart is computed
+NATAL = {"lons": {}, "naks": {}}
+
+
+def order_placements(placements, lagna_rasi, lons, division=1, chalit=False):
+    """
+    Grahas inside each house in the order they sit there (by nakshatra and pada), Lagna included.
+    Divisional charts are ordered by position inside the division (e.g. within the navamsha).
+    Chalit houses can hold grahas from the previous sign; those come first.
+    """
+    out = {r: list(v) for r, v in placements.items()}
+    if not lons:
+        return out
+    if "Lagna (Ascendant)" in lons and lagna_rasi in RASIS:
+        out.setdefault(lagna_rasi, []).insert(0, ("Lagna (Ascendant)", False))
+    seg = 30.0 / division
+
+    def sorted_cell(rasi, items):
+        start = RASIS.index(rasi) * 30.0 if rasi in RASIS else 0.0
+
+        def key(item):
+            lon = lons.get(item[0])
+            if lon is None:
+                return 999.0
+            if chalit:
+                return ((lon - start + 180.0) % 360.0) - 180.0
+            return (lon % seg) / seg * 30.0
+
+        return sorted(items, key=key)
+
+    return {r: sorted_cell(r, v) for r, v in out.items()}
+
+
+def render_chart(lagna_rasi, placements, title, degrees=None, flags=None, theme="cream", om=False,
+                 division=1, chalit=False, lons=None, naks=None, ordered=True):
+    lons = NATAL["lons"] if lons is None else lons
+    naks = NATAL["naks"] if naks is None else naks
+    if ordered:
+        placements = order_placements(placements, lagna_rasi, lons, division, chalit)
     st.markdown(
         (build_north_indian_html if CHART_STYLE == "north" else build_south_indian_html)(
             lagna_rasi=lagna_rasi,
@@ -562,10 +600,10 @@ def render_chart(lagna_rasi, placements, title, degrees=None, flags=None, theme=
             theme=theme,
             om=om,
             lang=LANG,
+            graha_naks=naks if ordered else None,
         ),
         unsafe_allow_html=True,
     )
-
 
 def show_html(fragment: str):
     st.markdown(fragment, unsafe_allow_html=True)
@@ -583,6 +621,13 @@ if kundli:
     sun = chart["grahas"]["Surya (Sun)"]
     moon = chart["grahas"]["Chandra (Moon)"]
     flags = {k: v["flags"] for k, v in chart["planet_status"].items()}
+    NATAL["lons"] = {"Lagna (Ascendant)": lagna["lon"], **{k: g["lon"] for k, g in chart["grahas"].items()}}
+    NATAL["naks"] = {
+        "Lagna (Ascendant)": (lagna["nakshatra"], lagna["pada"]),
+        **{k: (g["nakshatra"], g["pada"]) for k, g in chart["grahas"].items()},
+    }
+    planet_lons = {k: v for k, v in NATAL["lons"].items() if k != "Lagna (Ascendant)"}
+    planet_naks = {k: v for k, v in NATAL["naks"].items() if k != "Lagna (Ascendant)"}
 
     st.divider()
     st.subheader(f"{T('horoscope_of_north' if CHART_STYLE == 'north' else 'horoscope_of')} — {kundli['display_name']}")
@@ -641,16 +686,16 @@ if kundli:
             show_html(build_status_legend_html())
             show_html(build_degree_grid_html(lagna, chart["grahas"], chart["outer_planets"], flags))
         with c2:
-            render_chart(lagna["d9_rasi"], chart["d9_placements"], T("c_d9"), flags=flags, theme="lavender")
+            render_chart(lagna["d9_rasi"], chart["d9_placements"], T("c_d9"), flags=flags, theme="lavender", division=9)
 
         show_html(section_header_html("🪐 Planet Status", "peach"))
         show_html(status_cards_html(chart["status_lists"]))
 
         c3, c4 = st.columns(2)
         with c3:
-            render_chart(lagna["rasi"], chart["chalit_placements"], T("c_chalit"), theme="mint")
+            render_chart(lagna["rasi"], chart["chalit_placements"], T("c_chalit"), theme="mint", chalit=True)
         with c4:
-            render_chart(lagna["d3_rasi"], chart["d3_placements"], T("c_d3"), theme="sky")
+            render_chart(lagna["d3_rasi"], chart["d3_placements"], T("c_d3"), theme="sky", division=3)
 
         cap(
             "Rashi (D-1) places planets strictly by 30° sign. "
@@ -778,7 +823,7 @@ if kundli:
     with tab_bhava:
         bh1, bh2 = st.columns([1, 1])
         with bh1:
-            render_chart(lagna["rasi"], chart["chalit_placements"], T("c_chalit"), theme="mint")
+            render_chart(lagna["rasi"], chart["chalit_placements"], T("c_chalit"), theme="mint", chalit=True)
         with bh2:
             cap(
                 "**Bhava Chalit** places planets by house cusps instead of whole signs. "
@@ -805,7 +850,8 @@ if kundli:
                 vc = chart["varga_charts"][code]
                 theme = CHART_THEME_CYCLE[varga_order.index(code) % len(CHART_THEME_CYCLE)]
                 with col:
-                    render_chart(vc["lagna_rasi"], vc["placements"], f"{varga_names[code]} ({code})", theme=theme)
+                    render_chart(vc["lagna_rasi"], vc["placements"], f"{varga_names[code]} ({code})", theme=theme,
+                                 division=int(code[2:]))
                     cap(f"{code}: {VARGA_SIGNIFICATION[code]}")
         show_html(section_header_html("🔢 Shodashavarga Table — sign of each graha", "lavender"))
         show_html(html_table(chart["varga_table"], "lavender"))
@@ -851,7 +897,8 @@ if kundli:
         with tc1:
             render_chart(lagna["rasi"], chart["d1_placements"], "Natal Rashi (D-1)", chart["d1_degrees"], theme="cream")
         with tc2:
-            render_chart(lagna["rasi"], tr["placements"], "Transit (Gochar)", theme="rose")
+            render_chart(lagna["rasi"], tr["placements"], "Transit (Gochar)", theme="rose",
+                         lons=tr["lons"], naks=tr["naks"])
         show_html(section_header_html("🌍 Transit Positions", "rose"))
         show_html(html_table(tr["table"], "rose"))
 
@@ -938,7 +985,7 @@ if kundli:
         )
         a1, a2 = st.columns(2)
         with a1:
-            render_chart(lagna["rasi"], points_placements(av["sav"]), "Sarvashtakavarga", theme="gold")
+            render_chart(lagna["rasi"], points_placements(av["sav"]), "Sarvashtakavarga", theme="gold", ordered=False)
         with a2:
             show_html(html_table(sav_by_house_table(av), "gold", "SAV by house from Lagna"))
 
@@ -957,6 +1004,7 @@ if kundli:
                         points_placements(av["bav"][p]),
                         f"{AV_SHORT[p]} BAV ({sum(av['bav'][p])})",
                         theme=CHART_THEME_CYCLE[i % len(CHART_THEME_CYCLE)],
+                        ordered=False,
                     )
 
         show_html(
@@ -993,6 +1041,8 @@ if kundli:
                 "Karakamsha (D-1 from Karakamsha)",
                 flags=flags,
                 theme="rose",
+                lons=planet_lons,
+                naks=planet_naks,
             )
         with k2:
             render_chart(
@@ -1001,6 +1051,9 @@ if kundli:
                 "Swamsha (D-9 from Karakamsha)",
                 flags=flags,
                 theme="lavender",
+                division=9,
+                lons=planet_lons,
+                naks=planet_naks,
             )
         show_html(section_header_html("🧭 Chara Karakas (Jaimini, 7 karakas)", "teal"))
         show_html(html_table(karaka_table(chart["grahas"], jk["karakas"]), "teal"))
