@@ -8,6 +8,7 @@ import swisseph as swe
 from .constants import BASE_GRAHAS, GRAHA_SHORT, RASIS, RASI_ENGLISH, RASI_LORDS
 from .panchang import compute_panchang
 from .dasha import compute_vimshottari_overview
+from .kp import kp_lords
 from .divisions import get_drekkana_rasi, get_navamsha_rasi, get_rasi_from_longitude
 from .nakshatra import get_nakshatra_details
 from .planet_status import compute_planet_status
@@ -339,9 +340,10 @@ def calculate_vedic_chart(
         bhava_rows.append(
             {
                 "Bhava": i + 1,
-                "Bhava Arambha (Start)": _sign_deg(sandhis[i]),
-                "Bhava Madhya (Mid)": _sign_deg(bhava_madhya[i]),
-                "Bhava Anta (End)": _sign_deg(sandhis[(i + 1) % 12]),
+                "Bh. Sign": get_rasi_from_longitude(sandhis[i])[1],
+                "Bh. Begin": format_dms(get_rasi_from_longitude(sandhis[i])[2]),
+                "Sign": get_rasi_from_longitude(bhava_madhya[i])[1],
+                "Mid Bhava": format_dms(get_rasi_from_longitude(bhava_madhya[i])[2]),
                 "Planets (Chalit)": ", ".join(occupants) or "—",
             }
         )
@@ -356,12 +358,49 @@ def calculate_vedic_chart(
         local_dt=local_dt,
     )
 
-    # Outer planets (shown in the degree grid only)
+    # Outer planets: in the degree grid, and as extra rows in the planet table
     outer_planets = {}
     for label, pid in (("Uranus", swe.URANUS), ("Neptune", swe.NEPTUNE), ("Pluto", swe.PLUTO)):
         o_lon, o_speed = _calc_planet_lon_speed(jd_ut, pid)
-        _, o_rasi, o_deg = get_rasi_from_longitude(o_lon)
-        outer_planets[label] = {"rasi": o_rasi, "deg": o_deg, "is_retro": o_speed < 0}
+        o_idx, o_rasi, o_deg = get_rasi_from_longitude(o_lon)
+        outer_planets[label] = {"rasi": o_rasi, "deg": o_deg, "is_retro": o_speed < 0, "lon": o_lon}
+        o_nak, o_pada, o_nak_lord = get_nakshatra_details(o_lon)
+        o_d1 = ((o_idx - lagna_rasi_idx) % 12) + 1
+        o_chalit = _get_chalit_house(o_lon, sandhis)
+        o_d3, o_d3_part = get_drekkana_rasi(o_lon)
+        graha_rows.append(
+            {
+                "Graha": label,
+                "Rashi (D-1)": f"{o_rasi} ({RASI_ENGLISH[o_rasi]})",
+                "Rashi Lord": RASI_LORDS[o_rasi],
+                "Degree": format_dms(o_deg),
+                "Nakshatra": o_nak,
+                "Pada": o_pada,
+                "Nak Lord": o_nak_lord,
+                "House": str(o_d1),
+                "Chalit House": f"{o_chalit} (Shifted)" if o_chalit != o_d1 else str(o_chalit),
+                "Navamsha (D-9)": get_navamsha_rasi(o_lon),
+                "Drekkana (D-3)": f"{o_d3} (P{o_d3_part})",
+                "Motion": "Retrograde (R)" if o_speed < 0 else "Direct",
+                "Dignity": "—",
+                "Status": "—",
+            }
+        )
+
+    # KP sub lord and sub-sub lord next to the nakshatra lord, for every body
+    all_lons = {**body_lons, **{k: v["lon"] for k, v in outer_planets.items()}}
+    for i, row in enumerate(graha_rows):
+        lon_i = all_lons.get(row["Graha"])
+        if lon_i is None:
+            continue
+        kp = kp_lords(lon_i)
+        new_row = {}
+        for key, value in row.items():
+            new_row[key] = value
+            if key == "Nak Lord":
+                new_row["Sub Lord"] = kp["Sub Lord"]
+                new_row["Sub-Sub Lord"] = kp["Sub-Sub Lord"]
+        graha_rows[i] = new_row
 
     moon_lon = graha_map["Chandra (Moon)"]["lon"]
     dasha_lord, dasha_rem_pct, dasha_rows = compute_vimshottari_overview(moon_lon)

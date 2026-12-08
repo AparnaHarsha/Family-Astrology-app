@@ -1096,7 +1096,7 @@ if kundli:
                 "🔭 KP Planets — Sign Lord, Star Lord, Sub Lord", "teal", t_fmt("kp_sub", LANG, a=inputs["ayanamsa"])
             )
         )
-        show_html(html_table(kp_table(lagna["lon"], chart["grahas"]), "teal"))
+        show_html(html_table(kp_table(lagna["lon"], chart["grahas"], chart["outer_planets"]), "teal"))
         cap(
             "Each Nakshatra (13°20') is divided among the 9 Vimshottari lords in proportion to their dasha "
             "years, starting from the Nakshatra lord; each sub is divided again the same way for the sub-sub lord. "

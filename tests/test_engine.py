@@ -330,3 +330,18 @@ def test_chart_shows_nakshatra_pada_in_given_order():
         assert "Pushya-4" in out
         kn = build("Karka", placements, "Rashi (D-1)", graha_naks=naks, lang="kn")
         assert "Uttara Ashadha" not in kn
+
+
+def test_outer_planets_sub_lords_and_bhava_columns(chart):
+    from vedic_engine.kp import kp_table
+
+    table = chart["table"]
+    for name in ("Uranus", "Neptune", "Pluto"):
+        row = table[table["Graha"] == name].iloc[0]
+        assert row["Nakshatra"] and 1 <= int(row["Pada"]) <= 4 and row["Nak Lord"]
+        assert row["Sub Lord"] and row["Sub-Sub Lord"]
+    cols = list(table.columns)
+    assert cols.index("Nak Lord") + 1 == cols.index("Sub Lord") and table["Sub Lord"].notna().all()
+    assert list(chart["bhava_table"].columns) == ["Bhava", "Bh. Sign", "Bh. Begin", "Sign", "Mid Bhava", "Planets (Chalit)"]
+    kp = kp_table(chart["lagna"]["lon"], chart["grahas"], chart["outer_planets"])
+    assert {"Uranus", "Neptune", "Pluto"} <= set(kp["Planet"]) and "Pada" in kp.columns

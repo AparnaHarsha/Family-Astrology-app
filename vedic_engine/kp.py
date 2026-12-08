@@ -3,7 +3,7 @@
 import pandas as pd
 
 from .constants import NAKSHATRAS, NAKSHATRA_LORDS, RASIS, RASI_LORDS, VIMSHOTTARI_SEQUENCE
-from .nakshatra import NAKSHATRA_SPAN
+from .nakshatra import NAKSHATRA_SPAN, get_nakshatra_details
 
 _YEARS = dict(VIMSHOTTARI_SEQUENCE)
 _ORDER = [name for name, _ in VIMSHOTTARI_SEQUENCE]
@@ -60,12 +60,16 @@ def _dms(lon: float) -> str:
     return f"{d:02d}°{m:02d}'{s:02d}\""
 
 
-def kp_table(lagna_lon: float, grahas: dict) -> pd.DataFrame:
+def kp_table(lagna_lon: float, grahas: dict, outer_planets: dict | None = None) -> pd.DataFrame:
     bodies = [("Lagna", lagna_lon)] + [(label, g["lon"]) for label, g in grahas.items()]
+    bodies += [(label, o["lon"]) for label, o in (outer_planets or {}).items() if "lon" in o]
     rows = []
     for label, lon in bodies:
         lon = float(lon) % 360.0
         row = {"Planet": label, "Sign": RASIS[int(lon // 30.0)], "Degree": _dms(lon)}
-        row.update(kp_lords(lon))
+        lords = kp_lords(lon)
+        row["Nakshatra"] = lords.pop("Nakshatra")
+        row["Pada"] = get_nakshatra_details(lon)[1]
+        row.update(lords)
         rows.append(row)
     return pd.DataFrame(rows)
