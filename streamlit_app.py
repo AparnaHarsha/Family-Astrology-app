@@ -600,7 +600,7 @@ def render_chart(lagna_rasi, placements, title, degrees=None, flags=None, theme=
             theme=theme,
             om=om,
             lang=LANG,
-            graha_naks=naks if ordered else None,
+            graha_naks=None,  # order follows nakshatra and pada; the names are not shown
         ),
         unsafe_allow_html=True,
     )

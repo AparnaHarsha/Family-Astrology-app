@@ -32,7 +32,9 @@ def test_app_generates_and_renders_all_tabs():
     assert any("ॐ" in m.value and "<table" in m.value for m in at.markdown)  # Om on the Lagna chart
     # Grahas in a house follow nakshatra and pada order: Makara has Mercury (U.Ashadha 2), Sun (U.Ashadha 3), Moon (Shravana 1)
     d1 = next(m.value for m in at.markdown if "ॐ" in m.value and "<table" in m.value)
-    assert d1.index("Uttara Ashadha-2") < d1.index("Uttara Ashadha-3") < d1.index("Shravana-1")
+    # (order checked by each graha's colour: Mercury, Sun, Moon); nakshatra names are not shown
+    assert d1.index("#15803d") < d1.index("#d97706") < d1.index("#0e7490")
+    assert "Uttara Ashadha" not in d1
     # Predictions tab: monthly, yearly and 5-year cards
     page = " ".join(m.value for m in at.markdown)
     assert "Career &amp; work" in page or "Career & work" in page
