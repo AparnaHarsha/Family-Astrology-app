@@ -79,6 +79,19 @@ from vedic_engine.shadbala import (
     summary_table,
 )
 from vedic_engine.ghatak import favourable_table, ghatak_table, numerology_table
+from vedic_engine.prediction import (
+    build_context as prediction_context,
+    cards_html,
+    dasha_chain,
+    event_text,
+    month_name,
+    predict_month,
+    predict_year,
+    predict_years,
+    star_text,
+    stars,
+    summary_rows,
+)
 from vedic_engine.transit import calculate_transits
 from vedic_engine.vargas import SHODASHAVARGA, VARGA_SIGNIFICATION
 from vedic_engine.yogas import CHECKED_YOGAS
@@ -584,6 +597,7 @@ if kundli:
 
     (
         tab_charts,
+        tab_predict,
         tab_birth,
         tab_planets,
         tab_bhava,
@@ -600,6 +614,7 @@ if kundli:
     ) = st.tabs(
         [
             "🪷 " + T("tab_charts"),
+            "🔮 " + T("tab_predict"),
             "📜 " + T("tab_birth"),
             "🪐 " + T("tab_planets"),
             "🏠 " + T("tab_bhava"),
@@ -639,6 +654,46 @@ if kundli:
             "Navamsha (D-9) places planets by 3°20' Nakshatra Pada. "
             "Bhava Chalit (Sripati) shows degree-based house shifts near sign boundaries."
         )
+
+    with tab_predict:
+        st.caption(T("pr_note"))
+        pctx = prediction_context(chart, kundli["ayanamsa_mode"], kundli["node_mode"])
+        today = datetime.date.today()
+        year_options = list(range(today.year - 10, today.year + 21))
+        this_year = year_options.index(today.year)
+        p_month, p_year, p_5yr = st.tabs(["🗓️ " + T("pr_month"), "📅 " + T("pr_year"), "🧭 " + T("pr_5yr")])
+
+        with p_month:
+            pm1, pm2 = st.columns(2)
+            pr_m = pm1.selectbox(
+                T("pr_pick_month"), list(range(1, 13)), index=today.month - 1,
+                format_func=lambda m: month_name(m, LANG), key="pr_month",
+            )
+            pr_my = pm2.selectbox(T("pr_pick_year"), year_options, index=this_year, key="pr_month_year")
+            m_res = predict_month(pctx, pr_my, pr_m)
+            st.success(t_fmt("pr_dasha", LANG, chain=dasha_chain(m_res["path"], LANG, 3)))
+            show_html(cards_html(m_res, LANG))
+
+        with p_year:
+            pr_y = st.selectbox(T("pr_pick_year"), year_options, index=this_year, key="pr_year")
+            y_res = predict_year(pctx, pr_y)
+            st.success(t_fmt("pr_dasha", LANG, chain=dasha_chain(y_res["path"], LANG, 2)))
+            show_html(cards_html(y_res, LANG))
+            show_html(section_header_html("🗓️ " + T("pr_months_table") + f" · {pr_y}", "gold"))
+            month_rows = summary_rows(y_res["months"], [month_name(m, LANG) for m in range(1, 13)], LANG, 3)
+            show_html(html_table(pd.DataFrame(month_rows), "gold"))
+
+        with p_5yr:
+            pr_5 = st.selectbox(T("pr_from_year"), year_options, index=this_year, key="pr_5yr")
+            f_res = predict_years(pctx, pr_5)
+            year_labels = [str(pr_5 + i) for i in range(len(f_res["years"]))]
+            show_html(section_header_html("📅 " + T("pr_years_table"), "teal"))
+            show_html(html_table(pd.DataFrame(summary_rows(f_res["years"], year_labels, LANG, 2)), "teal"))
+            show_html(section_header_html("🔄 " + T("pr_turning"), "rose", T("pr_turning_note")))
+            st.markdown("\n".join(f"- {event_text(e, LANG)}" for e in f_res["events"]) or "—")
+            for label, yr in zip(year_labels, f_res["years"]):
+                with st.expander(f"{label} · {star_text(stars(yr['overall']))} · {dasha_chain(yr['path'], LANG, 2)}"):
+                    show_html(cards_html(yr, LANG))
 
     with tab_birth:
         b1, b2 = st.columns(2)

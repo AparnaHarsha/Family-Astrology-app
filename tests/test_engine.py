@@ -271,3 +271,27 @@ def test_daylight_saving():
     # Manual offset: DST "yes" adds an hour
     d, h, _ = resolve_local_time(dt(1990, 7, 1, 12, 0), "UTC", utc_offset_hours=1.0, dst="yes")
     assert d.utcoffset().total_seconds() == 2 * 3600 and h == 1
+
+
+def test_predictions(chart):
+    from vedic_engine.prediction import (
+        AREAS, build_context, cards_html, event_text, predict_month, predict_year, predict_years, stars, summary_rows,
+    )
+
+    ctx = build_context(chart, swe.SIDM_LAHIRI, swe.MEAN_NODE)
+    m = predict_month(ctx, 2026, 12)
+    assert set(m["scores"]) == set(AREAS) and m["path"]
+    assert all(1 <= stars(v) <= 5 for v in m["scores"].values())
+    y = predict_year(ctx, 2026)
+    assert len(y["months"]) == 12
+    f = predict_years(ctx, 2026)
+    assert len(f["years"]) == 5 and f["events"]
+    # Saturn and Jupiter both change sign within 5 years
+    kinds = {e[1][0] for e in f["events"]}
+    assert "sign" in kinds
+    for lang in ("en", "kn", "te", "ta", "hi"):
+        out = cards_html(m, lang)
+        assert out.count("★") + out.count("☆") == 35
+        assert event_text(f["events"][0], lang)
+        assert len(summary_rows(y["months"], list(range(12)), lang)) == 12
+    assert "Career" in cards_html(m, "en") and "ಆರೋಗ್ಯ" in cards_html(m, "kn")

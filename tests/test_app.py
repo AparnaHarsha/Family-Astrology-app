@@ -30,6 +30,10 @@ def test_app_generates_and_renders_all_tabs():
     # After generating, the details box folds and its label changes
     assert any(e.label.startswith("✏️") for e in at.expander)
     assert any("ॐ" in m.value and "<table" in m.value for m in at.markdown)  # Om on the Lagna chart
+    # Predictions tab: monthly, yearly and 5-year cards
+    page = " ".join(m.value for m in at.markdown)
+    assert "Career &amp; work" in page or "Career & work" in page
+    assert "Month by month" in page and "Year by year" in page
 
     # North Indian chart style
     at.selectbox(key="chart_style").set_value("north")
@@ -50,6 +54,6 @@ def test_app_generates_and_renders_all_tabs():
         assert any(karka in m.value for m in at.markdown), language
         if language.startswith("ಕನ್ನಡ"):
             page = " ".join(m.value for m in at.markdown)
-            for word in ("ಗ್ರಹ ಸ್ಥಿತಿ", "ಸರ್ವಾಷ್ಟಕವರ್ಗ", "ಜನ್ಮ ವಿವರಗಳು", "ಷಡ್ಬಲ", "ಉತ್ತರ", "ಪೂರ್ವ"):
+            for word in ("ಗ್ರಹ ಸ್ಥಿತಿ", "ಸರ್ವಾಷ್ಟಕವರ್ಗ", "ಜನ್ಮ ವಿವರಗಳು", "ಷಡ್ಬಲ", "ಉತ್ತರ", "ಪೂರ್ವ", "ಆರೋಗ್ಯ"):
                 assert word in page, word
             assert "Sarvashtakavarga" not in page
