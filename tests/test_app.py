@@ -38,6 +38,16 @@ def test_app_generates_and_renders_all_tabs():
     at.radio(key="pr_5yr_pick").set_value(2)
     at = at.run()
     assert not at.exception, at.exception
+    # Manual start: March 2020 to the end of 2024
+    at.radio(key="pr_5yr_mode").set_value("manual")
+    at = at.run()
+    at.selectbox(key="pr_5yr_month").set_value(3)
+    at.selectbox(key="pr_5yr").set_value(2020)
+    at = at.run()
+    assert not at.exception, at.exception
+    assert any("March" in str(o) and "2020" in str(o) for o in at.radio(key="pr_5yr_pick").options)
+    at.radio(key="pr_5yr_mode").set_value("auto")
+    at = at.run()
 
     # North Indian chart style
     at.selectbox(key="chart_style").set_value("north")

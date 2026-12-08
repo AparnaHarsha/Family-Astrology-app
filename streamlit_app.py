@@ -687,9 +687,21 @@ if kundli:
             show_html(html_table(pd.DataFrame(month_rows), "gold"))
 
         with p_5yr:
-            pr_5 = st.selectbox(T("pr_from_year"), year_options, index=this_year, key="pr_5yr")
-            # This year starts from the current month (e.g. Dec 2026, then 2027 to 2030)
-            first_month = today.month if pr_5 == today.year else 1
+            # Automatic: from this month (e.g. Dec 2026, then 2027 to 2030). Manual: any start month and year.
+            pr_mode = st.radio(
+                T("pr_start_mode"), ["auto", "manual"], horizontal=True, key="pr_5yr_mode",
+                format_func=lambda m: t_fmt("pr_auto", LANG, month=f"{month_name(today.month, LANG)} {today.year}")
+                if m == "auto" else T("pr_manual"),
+            )
+            if pr_mode == "auto":
+                pr_5, first_month = today.year, today.month
+            else:
+                s1, s2 = st.columns(2)
+                first_month = s1.selectbox(
+                    T("pr_start_month"), list(range(1, 13)), index=0,
+                    format_func=lambda m: month_name(m, LANG), key="pr_5yr_month",
+                )
+                pr_5 = s2.selectbox(T("pr_from_year"), year_options, index=this_year, key="pr_5yr")
             f_res = predict_years(pctx, pr_5, first_month)
             year_labels = [period_label(yr, LANG) for yr in f_res["years"]]
             show_html(section_header_html("📅 " + T("pr_years_table"), "teal"))
