@@ -56,6 +56,7 @@ def test_app_generates_and_renders_all_tabs():
     at.radio(key="pr_5yr_mode").set_value("auto")
     at = at.run()
     page = " ".join(m.value for m in at.markdown)
+    assert "fva-swipe-hint" in page
     assert "Sade Sati" in page and "Ashtama Shani" in page and "Shashtashtama Shani" in page
 
     # North Indian chart style

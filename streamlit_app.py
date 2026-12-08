@@ -20,7 +20,9 @@ if getattr(sys, "_vedic_engine_stamp", None) != _engine_stamp:
         del sys.modules[_mod]
     sys._vedic_engine_stamp = _engine_stamp
 
-from vedic_engine.app_style import APP_CSS, hero_html
+import streamlit.components.v1 as components
+
+from vedic_engine.app_style import APP_CSS, SWIPE_JS, hero_html
 from vedic_engine.i18n import LANGUAGES
 from vedic_engine.i18n import rasi_label
 from vedic_engine.i18n import t as tr_text
@@ -644,6 +646,8 @@ if kundli:
     m4.metric(T("m_nak"), f"{moon['nakshatra']} P{moon['pada']}")
     if LANG != "en":
         st.caption(T("tables_note"))
+    show_html(f'<div class="fva-swipe-hint">{T("swipe_hint")}</div>')
+    components.html(SWIPE_JS, height=0)
 
     (
         tab_charts,

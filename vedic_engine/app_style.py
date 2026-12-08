@@ -75,6 +75,12 @@ APP_CSS = """
 .stTabs .stTabs [role="tab"] { padding: 3px 8px !important; }
 .stTabs .stTabs [role="tab"][aria-selected="true"] { background: #C2410C !important; border-color: #C2410C !important; }
 
+/* Swipe hint: phones and tablets only */
+.fva-swipe-hint { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .fva-swipe-hint { display: block; text-align: center; font-size: 0.8rem; color: #8c6d46; margin: 2px 0 4px; }
+}
+
 /* Save button: quiet outline */
 .stDownloadButton > button, .stDownloadButton > button:hover {
   background: #FFF8EE; color: #7B1E3A; border: 1px solid #EBC99A; box-shadow: none;
@@ -119,3 +125,81 @@ def hero_html(title: str, subtitle: str) -> str:
         '<div class="fva-hero"><div class="om">ॐ</div>'
         f"<h1>{title}</h1><p>{subtitle}</p></div>"
     )
+
+
+# Touch swipe between the main topics (Kundli charts -> Predictions -> Birth details ...).
+# Runs inside a zero-height component frame and listens on the app page itself. A swipe that
+# starts on a table or chart that scrolls sideways scrolls that instead; inputs are left alone.
+SWIPE_JS = """
+<script>
+(function () {
+  var win = window.parent, doc = win.document;
+  if (win.__fvaSwipe) return;
+  win.__fvaSwipe = true;
+
+  var css = doc.createElement('style');
+  css.textContent =
+    '@keyframes fvaInL{from{opacity:.2;transform:translateX(40px)}to{opacity:1;transform:none}}' +
+    '@keyframes fvaInR{from{opacity:.2;transform:translateX(-40px)}to{opacity:1;transform:none}}' +
+    '.fva-in-left{animation:fvaInL .28s ease-out}.fva-in-right{animation:fvaInR .28s ease-out}';
+  doc.head.appendChild(css);
+
+  var sx = 0, sy = 0, st = 0, target = null;
+
+  function scrollsSideways(el) {
+    for (; el && el !== doc.body; el = el.parentElement) {
+      var ox = win.getComputedStyle(el).overflowX;
+      if ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 4) return true;
+      var tag = el.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.getAttribute('role') === 'slider' ||
+          el.getAttribute('role') === 'listbox') return true;
+    }
+    return false;
+  }
+
+  function outerTabs(el) {
+    // The top-level tab bar: the outermost .stTabs that holds the touched element
+    var found = null;
+    for (; el && el !== doc.body; el = el.parentElement) {
+      if (el.classList && el.classList.contains('stTabs')) found = el;
+    }
+    return found;
+  }
+
+  doc.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1) { target = null; return; }
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); target = e.target;
+  }, {passive: true});
+
+  doc.addEventListener('touchend', function (e) {
+    if (!target) return;
+    var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy, el = target;
+    target = null;
+    if (Date.now() - st > 800 || Math.abs(dx) < 70 || Math.abs(dx) < 1.8 * Math.abs(dy)) return;
+    if (scrollsSideways(el)) return;
+    var box = outerTabs(el);
+    if (!box) return;
+    var tabs = Array.prototype.slice.call(box.querySelector('[role="tablist"]').querySelectorAll('[role="tab"]'));
+    var cur = tabs.findIndex(function (b) { return b.getAttribute('aria-selected') === 'true'; });
+    var next = cur + (dx < 0 ? 1 : -1);
+    if (cur < 0 || next < 0 || next >= tabs.length) return;
+    tabs[next].click();
+    tabs[next].scrollIntoView({block: 'nearest', inline: 'center'});
+    setTimeout(function () {
+      var panels = box.querySelectorAll('[role="tabpanel"]');
+      for (var i = 0; i < panels.length; i++) {
+        var p = panels[i];
+        if (outerTabs(p) === box && !p.hidden && p.offsetParent !== null) {
+          p.classList.remove('fva-in-left', 'fva-in-right');
+          void p.offsetWidth;
+          p.classList.add(dx < 0 ? 'fva-in-left' : 'fva-in-right');
+          break;
+        }
+      }
+      var bar = box.querySelector('[role="tablist"]');
+      if (bar.getBoundingClientRect().top < 0) bar.scrollIntoView({behavior: 'smooth', block: 'start'});
+    }, 60);
+  }, {passive: true});
+})();
+</script>
+"""

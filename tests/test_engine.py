@@ -369,3 +369,13 @@ def test_shani_periods(chart):
         for kind, _ in KINDS:
             rows = period_rows(kind, res[kind], today, lang)
             assert rows and all(len(r) == len(rows[0]) for r in rows)
+
+
+def test_swipe_script_and_hint():
+    from vedic_engine.app_style import APP_CSS, SWIPE_JS
+    import vedic_engine.i18n_render  # noqa: F401  (adds the hint text)
+    from vedic_engine.i18n import t
+
+    assert "touchstart" in SWIPE_JS and "touchend" in SWIPE_JS and "__fvaSwipe" in SWIPE_JS
+    assert ".fva-swipe-hint" in APP_CSS and "pointer: coarse" in APP_CSS
+    assert all(t("swipe_hint", lang) for lang in ("en", "kn", "te", "ta", "hi"))
