@@ -172,6 +172,7 @@ def build_kundli(inp: dict) -> dict:
         ayanamsa_mode=AYANAMSA_OPTIONS[inp["ayanamsa"]],
         node_mode=NODE_MODE_OPTIONS[inp["node_mode"]],
         utc_offset_hours=float(inp["utc_offset_hours"]) if use_manual_tz else None,
+        dst=inp.get("dst", "auto"),
     )
     tz_display = (
         f"Manual ({chart['utc_offset_str']})"
@@ -288,6 +289,44 @@ j2.button(f"-50 {T('yrs')}", on_click=shift_years, args=(-50,), use_container_wi
 j3.button(f"-10 {T('yrs')}", on_click=shift_years, args=(-10,), use_container_width=True, key="jump_m10")
 j4.button(f"+10 {T('yrs')}", on_click=shift_years, args=(10,), use_container_width=True, key="jump_p10")
 
+# Latitude / longitude follow the city: they are looked up again whenever the city changes,
+# unless the person typed their own values.
+for _k, _v in (("f_lat", DEFAULT_LAT), ("f_lon", DEFAULT_LON), ("coords_city", DEFAULT_CITY),
+               ("coords_lat", DEFAULT_LAT), ("coords_lon", DEFAULT_LON)):
+    if _k not in st.session_state:
+        st.session_state[_k] = _v
+
+
+def fill_coords_from_city(force: bool = False) -> None:
+    """Form callback: put the city's latitude / longitude into the boxes (runs before the page redraws)."""
+    ss = st.session_state
+    ss.pop("coords_msg", None)
+    ss.pop("coords_error", None)
+    city = (ss.get("f_city") or "").strip()
+    if not city:
+        return
+    typed_own = ss.f_lat != ss.coords_lat or ss.f_lon != ss.coords_lon
+    if not force:
+        if not ss.get("f_manual_coords", True) or city == ss.coords_city:
+            return
+        if typed_own:
+            # The person entered their own coordinates: keep them, and link them to this city.
+            ss.coords_city, ss.coords_lat, ss.coords_lon = city, ss.f_lat, ss.f_lon
+            return
+    try:
+        loc = cached_location(city)
+    except Exception:
+        loc = None
+    if not loc:
+        ss.coords_error = t_fmt("coords_failed", LANG, city=city)
+        return
+    lat_txt = format_coordinate(loc["lat"], True)
+    lon_txt = format_coordinate(loc["lon"], False)
+    ss.f_lat, ss.f_lon = lat_txt, lon_txt
+    ss.coords_city, ss.coords_lat, ss.coords_lon = city, lat_txt, lon_txt
+    ss.coords_msg = t_fmt("coords_updated", LANG, city=city, lat=lat_txt, lon=lon_txt)
+
+
 with st.form("birth_details_form"):
     name = st.text_input(T("name"), placeholder="e.g., Family Member", key="f_name")
 
@@ -364,6 +403,12 @@ with st.form("birth_details_form"):
 
         o_col1, o_col2 = st.columns(2)
         with o_col1:
+            dst_choice = st.selectbox(
+                T("dst"),
+                options=["auto", "yes", "no"],
+                format_func=lambda d: T(f"dst_{d}"),
+                key="f_dst",
+            )
             use_manual_tz = st.checkbox(T("manual_tz"), value=False, key="f_manual_tz")
             manual_utc_offset = st.number_input(
                 T("utc_offset"),
@@ -378,14 +423,22 @@ with st.form("birth_details_form"):
             c_lat, c_lon = st.columns(2)
             with c_lat:
                 manual_lat_text = st.text_input(
-                    T("lat"), value=DEFAULT_LAT, help="Degrees-minutes (13N06) or decimal (13.1)", key="f_lat"
+                    T("lat"), help="Degrees-minutes (13N06) or decimal (13.1)", key="f_lat"
                 )
             with c_lon:
                 manual_lon_text = st.text_input(
-                    T("lon"), value=DEFAULT_LON, help="Degrees-minutes (77E13) or decimal (77.2167)", key="f_lon"
+                    T("lon"), help="Degrees-minutes (77E13) or decimal (77.2167)", key="f_lon"
                 )
 
-    submitted = st.form_submit_button(T("generate"), use_container_width=True)
+    st.form_submit_button(T("find_coords"), on_click=fill_coords_from_city, kwargs={"force": True})
+    submitted = st.form_submit_button(T("generate"), use_container_width=True, on_click=fill_coords_from_city)
+
+if st.session_state.get("coords_msg"):
+    st.success(st.session_state.pop("coords_msg"))
+if st.session_state.get("coords_error"):
+    st.error(st.session_state.pop("coords_error"))
+    if submitted:
+        st.stop()
 
 if submitted:
     display_name = name.strip() or "Family Member"
@@ -442,6 +495,7 @@ if submitted:
                 "ayanamsa": ayanamsa_label,
                 "node_mode": node_label,
                 "pincode": birth_pincode.strip(),
+                "dst": dst_choice,
             }
         )
     except Exception as exc:
@@ -485,6 +539,8 @@ if kundli:
     st.divider()
     st.subheader(f"{T('horoscope_of')} — {kundli['display_name']}")
     st.caption(kundli["caption"])
+    if kundli["chart"].get("dst_note"):
+        st.warning(T(f"dst_{kundli['chart']['dst_note']}"))
 
     _safe_name = re.sub(r"[^A-Za-z0-9]+", "_", kundli["display_name"]).strip("_") or "kundli"
     st.download_button(
@@ -574,6 +630,9 @@ if kundli:
                 "Longitude": coord_text(float(inputs["lon"]), False),
                 "Coordinates from": inputs.get("coords_source", "—"),
                 "Time Zone": chart["utc_offset_str"],
+                "Daylight saving": (
+                    f"Yes (+{chart['dst_hours']:g} hour)" if chart.get("dst_hours") else "No"
+                ),
                 "UTC Time": chart["utc_dt"].strftime("%Y-%m-%d %H:%M:%S"),
                 "Ayanamsa": f"{inputs['ayanamsa']} — {format_dms(chart['ayanamsa_deg'])}",
                 "Rahu/Ketu": inputs["node_mode"],

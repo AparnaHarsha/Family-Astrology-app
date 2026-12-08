@@ -242,3 +242,32 @@ def test_north_indian_chart():
     assert "Sa*" in out and "Su" in out
     hi = build_north_indian_html("Karka", {"Karka": [("Shani (Saturn)", False)]}, "Rashi (D-1)", lang="hi")
     assert "उत्तर भारतीय चक्र" in hi
+
+
+def test_daylight_saving():
+    from datetime import datetime as dt
+
+    from vedic_engine.ephemeris import resolve_local_time
+
+    # New York summer: DST on automatically (UTC-4); "no" forces standard time (UTC-5)
+    d, h, note = resolve_local_time(dt(1990, 7, 1, 12, 0), "America/New_York")
+    assert d.utcoffset().total_seconds() == -4 * 3600 and h == 1 and note == ""
+    d, h, _ = resolve_local_time(dt(1990, 7, 1, 12, 0), "America/New_York", dst="no")
+    assert d.utcoffset().total_seconds() == -5 * 3600 and h == 0
+    # Winter, user says DST was on: +1 hour on standard time
+    d, h, _ = resolve_local_time(dt(1990, 1, 1, 12, 0), "America/New_York", dst="yes")
+    assert d.utcoffset().total_seconds() == -4 * 3600 and h == 1
+    # Clocks went back on 28 Oct 1990: 01:30 happened twice
+    _, _, note = resolve_local_time(dt(1990, 10, 28, 1, 30), "America/New_York")
+    assert note == "ambiguous"
+    # Clocks went forward on 1 Apr 1990: 02:30 never happened
+    _, _, note = resolve_local_time(dt(1990, 4, 1, 2, 30), "America/New_York")
+    assert note == "nonexistent"
+    # India has no DST now; the 1942-45 war time shows as +1 hour
+    _, h, _ = resolve_local_time(dt(1980, 1, 18, 18, 40), "Asia/Kolkata")
+    assert h == 0
+    d, h, _ = resolve_local_time(dt(1943, 6, 1, 12, 0), "Asia/Kolkata")
+    assert d.utcoffset().total_seconds() == 6.5 * 3600 and h == 1
+    # Manual offset: DST "yes" adds an hour
+    d, h, _ = resolve_local_time(dt(1990, 7, 1, 12, 0), "UTC", utc_offset_hours=1.0, dst="yes")
+    assert d.utcoffset().total_seconds() == 2 * 3600 and h == 1

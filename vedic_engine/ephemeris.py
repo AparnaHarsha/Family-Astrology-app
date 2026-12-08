@@ -87,6 +87,40 @@ def _get_chalit_house(planet_lon: float, sandhis: list[float]) -> int:
     return 1
 
 
+def resolve_local_time(naive: datetime.datetime, tz_name: str, utc_offset_hours=None, dst: str = "auto"):
+    """
+    Birth time with its UTC offset, daylight saving included.
+    dst: "auto" (from the time zone history), "yes" (+1 hour on standard time) or "no" (standard time).
+    Returns (aware datetime, DST hours applied, note) where note is "", "ambiguous" or "nonexistent".
+    """
+    note = ""
+    if utc_offset_hours is not None:
+        # Manual offset is standard time; add an hour only when DST is said to be on.
+        extra = 1.0 if dst == "yes" else 0.0
+        tz_obj = datetime.timezone(datetime.timedelta(hours=float(utc_offset_hours) + extra))
+        return naive.replace(tzinfo=tz_obj), extra, note
+
+    local_tz = pytz.timezone(tz_name)
+    try:
+        local_dt = local_tz.localize(naive, is_dst=None)
+    except pytz.exceptions.AmbiguousTimeError:
+        # Clocks went back: this hour happened twice. "yes" picks the first (DST) one.
+        note = "ambiguous"
+        local_dt = local_tz.localize(naive, is_dst=(dst == "yes"))
+    except pytz.exceptions.NonExistentTimeError:
+        # Clocks went forward: this time was skipped on the wall clock.
+        note = "nonexistent"
+        local_dt = local_tz.localize(naive, is_dst=(dst == "yes"))
+
+    dst_td = local_dt.dst() or datetime.timedelta(0)
+    if dst in ("yes", "no") and not note:
+        standard = (local_dt.utcoffset() or datetime.timedelta(0)) - dst_td
+        extra = datetime.timedelta(hours=1) if dst == "yes" else datetime.timedelta(0)
+        local_dt = naive.replace(tzinfo=datetime.timezone(standard + extra))
+        dst_td = extra
+    return local_dt, dst_td.total_seconds() / 3600.0, note
+
+
 @with_swe_lock
 def calculate_vedic_chart(
     birth_date: datetime.date,
@@ -97,15 +131,13 @@ def calculate_vedic_chart(
     ayanamsa_mode: int = swe.SIDM_LAHIRI,
     node_mode: int = swe.MEAN_NODE,
     utc_offset_hours: float | None = None,
+    dst: str = "auto",
 ):
     swe.set_sid_mode(ayanamsa_mode)
 
-    if utc_offset_hours is not None:
-        tz_obj = datetime.timezone(datetime.timedelta(hours=float(utc_offset_hours)))
-        local_dt = datetime.datetime.combine(birth_date, birth_time).replace(tzinfo=tz_obj)
-    else:
-        local_tz = pytz.timezone(tz_name)
-        local_dt = local_tz.localize(datetime.datetime.combine(birth_date, birth_time))
+    local_dt, dst_hours, dst_note = resolve_local_time(
+        datetime.datetime.combine(birth_date, birth_time), tz_name, utc_offset_hours, dst
+    )
 
     utc_dt = local_dt.astimezone(pytz.utc)
     offset_td = local_dt.utcoffset() or datetime.timedelta(0)
@@ -360,6 +392,8 @@ def calculate_vedic_chart(
         "varga_house_table": varga_house_table,
         "bhava_table": bhava_table,
         "bhava_madhya": bhava_madhya,
+        "dst_hours": dst_hours,
+        "dst_note": dst_note,
         "panchang": panchang,
         "d1_placements": d1_placements,
         "d1_degrees": d1_degrees,
