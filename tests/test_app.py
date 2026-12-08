@@ -35,6 +35,8 @@ def test_app_generates_and_renders_all_tabs():
     # (order checked by each graha's colour: Mercury, Sun, Moon); nakshatra names are not shown
     assert d1.index("#15803d") < d1.index("#d97706") < d1.index("#0e7490")
     assert "Uttara Ashadha" not in d1
+    # Navamsha also carries the Om, in its own lotus theme
+    assert any("ॐ" in m.value and "#f8dcea" in m.value for m in at.markdown)
     # Predictions tab: monthly, yearly and 5-year cards
     page = " ".join(m.value for m in at.markdown)
     assert "Career &amp; work" in page or "Career & work" in page

@@ -25,6 +25,12 @@ CHART_THEMES = {
     "rose": {"cell": "#fffafc", "border": "#bf5079", "center": "#fbe4ed", "center_fg": "#6e2140", "label": "#b03a64"},
     "gold": {"cell": "#fffef7", "border": "#a98a2a", "center": "#fbf3d2", "center_fg": "#5e4a0c", "label": "#9a7b1c"},
     "teal": {"cell": "#f7fdfc", "border": "#1c8a80", "center": "#dcf3f0", "center_fg": "#0d4f49", "label": "#0f766e"},
+    # Navamsha: maroon frame, lotus-pink to lavender gradient, matching the temple palette
+    "navamsha": {
+        "cell": "#fffbf7", "border": "#8e3b5e", "center": "#f6e3ec", "center_fg": "#5b1230", "label": "#8e3b6e",
+        "cell_bg": "linear-gradient(160deg, #fffdf9 0%, #fbeef4 100%)",
+        "center_bg": "radial-gradient(circle at 50% 40%, #fff4e6 0%, #f8dcea 55%, #e9d8f5 100%)",
+    },
 }
 
 CHART_THEME_CYCLE = ["cream", "lavender", "mint", "sky", "peach", "rose", "gold", "teal"]

@@ -105,10 +105,10 @@ def build_south_indian_html(
     cell_style = (
         f"border: 1px solid {th['border']}; width: 25%; height: 96px; "
         "vertical-align: top; padding: 6px; font-family: sans-serif; "
-        f"background-color: {th['cell']};"
+        f"background: {th.get('cell_bg', th['cell'])};"
     )
     center_style = (
-        f"border: 1px solid {th['border']}; background-color: {th['center']}; "
+        f"border: 1px solid {th['border']}; background: {th.get('center_bg', th['center'])}; "
         "text-align: center; vertical-align: middle; font-family: sans-serif; "
         f"color: {th['center_fg']}; font-weight: 600;"
     )
