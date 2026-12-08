@@ -27,6 +27,8 @@ def test_app_generates_and_renders_all_tabs():
     assert chart["lagna"]["rasi"] == "Karka"
     assert chart["utc_offset_str"] == "UTC+05:30"  # found automatically, no manual offset
     assert len(at.tabs) >= 14
+    # After generating, the details box folds and its label changes
+    assert any(e.label.startswith("✏️") for e in at.expander)
     assert any("ॐ" in m.value and "<table" in m.value for m in at.markdown)  # Om on the Lagna chart
 
     # North Indian chart style
@@ -34,6 +36,8 @@ def test_app_generates_and_renders_all_tabs():
     at = at.run()
     assert not at.exception, at.exception
     assert any("<svg" in m.value and "ॐ" in m.value for m in at.markdown)
+    assert any(b.label.startswith("Generate North Indian") for b in at.button)
+    assert any("North Indian Horoscope" in h.value for h in at.subheader)
     at.selectbox(key="chart_style").set_value("south")
     at = at.run()
 

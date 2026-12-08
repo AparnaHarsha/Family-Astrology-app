@@ -265,25 +265,52 @@ def cap(text: str) -> None:
             st.caption(text)
 
 
-st.markdown(hero_html(T("title"), T("subtitle")), unsafe_allow_html=True)
+st.markdown(
+    hero_html(T("title"), T("subtitle_north" if CHART_STYLE == "north" else "subtitle")), unsafe_allow_html=True
+)
 
-with st.expander(T("load_file")):
-    uploaded = st.file_uploader(
-        T("choose_file"),
-        key="kundli_upload",
-    )
-    if uploaded is not None and st.button(T("load_btn"), type="primary"):
-        try:
-            data = json.loads(uploaded.getvalue().decode("utf-8"))
-            if not isinstance(data, dict) or data.get("app") != KUNDLI_FILE_APP:
-                raise ValueError("this is not a kundli file from this app")
-            st.session_state.kundli = build_kundli(dict(data["inputs"]))
-            st.success(f"Loaded kundli for {st.session_state.kundli['display_name']}.")
-        except Exception as exc:
-            st.error(f"Could not load this file: {exc}")
+has_kundli = bool(st.session_state.get("kundli"))
 
-st.markdown(f"**{T('quick_jump')}**")
-j1, j2, j3, j4 = st.columns(4)
+# Small row: open a saved kundli / save the current one
+o1, o2, _o3 = st.columns([1, 1, 2])
+with o1:
+    with st.popover(T("open_saved"), use_container_width=True):
+        uploaded = st.file_uploader(T("choose_file"), type=["json"], key="kundli_upload")
+        _loaded = False
+        if uploaded is not None and st.button(T("load_btn"), type="primary"):
+            try:
+                data = json.loads(uploaded.getvalue().decode("utf-8"))
+                if not isinstance(data, dict) or data.get("app") != KUNDLI_FILE_APP:
+                    raise ValueError("this is not a kundli file from this app")
+                st.session_state.kundli = build_kundli(dict(data["inputs"]))
+                _loaded = True
+            except Exception as exc:
+                st.error(f"Could not load this file: {exc}")
+        if _loaded:
+            st.session_state.gen_count = st.session_state.get("gen_count", 0) + 1
+            st.rerun()
+with o2:
+    if has_kundli:
+        _k = st.session_state.kundli
+        _safe_name = re.sub(r"[^A-Za-z0-9]+", "_", _k["display_name"]).strip("_") or "kundli"
+        st.download_button(
+            T("save_short"),
+            data=kundli_file_bytes(_k),
+            file_name=f"kundli_{_safe_name}_{_k['inputs']['birth_date']}.json",
+            mime="application/json",
+            help=T("save_help"),
+            use_container_width=True,
+        )
+
+# Birth details: open until a chart is made, then folded away (click to change details)
+# The invisible mark changes after each new chart, so the box always folds again.
+_fold = "​" *(st.session_state.get("gen_count", 0) % 2)
+details_box = st.expander(
+    (T("edit_details") if has_kundli else T("enter_details")) + _fold, expanded=not has_kundli
+)
+
+details_box.markdown(f"**{T('quick_jump')}**")
+j1, j2, j3, j4 = details_box.columns(4)
 j1.button(f"-100 {T('yrs')}", on_click=shift_years, args=(-100,), use_container_width=True, key="jump_m100")
 j2.button(f"-50 {T('yrs')}", on_click=shift_years, args=(-50,), use_container_width=True, key="jump_m50")
 j3.button(f"-10 {T('yrs')}", on_click=shift_years, args=(-10,), use_container_width=True, key="jump_m10")
@@ -327,7 +354,7 @@ def fill_coords_from_city(force: bool = False) -> None:
     ss.coords_msg = t_fmt("coords_updated", LANG, city=city, lat=lat_txt, lon=lon_txt)
 
 
-with st.form("birth_details_form"):
+with details_box.form("birth_details_form"):
     name = st.text_input(T("name"), placeholder="e.g., Family Member", key="f_name")
 
     st.markdown(f"**{T('dob')}**")
@@ -431,10 +458,12 @@ with st.form("birth_details_form"):
                 )
 
     st.form_submit_button(T("find_coords"), on_click=fill_coords_from_city, kwargs={"force": True})
-    submitted = st.form_submit_button(T("generate"), use_container_width=True, on_click=fill_coords_from_city)
+    submitted = st.form_submit_button(T("generate_north" if CHART_STYLE == "north" else "generate"), use_container_width=True, on_click=fill_coords_from_city)
 
 if st.session_state.get("coords_msg"):
-    st.success(st.session_state.pop("coords_msg"))
+    st.success(st.session_state.coords_msg)
+    if not submitted:
+        del st.session_state["coords_msg"]
 if st.session_state.get("coords_error"):
     st.error(st.session_state.pop("coords_error"))
     if submitted:
@@ -501,6 +530,9 @@ if submitted:
     except Exception as exc:
         st.error(f"An error occurred while generating the horoscope: {exc}")
         st.stop()
+    # Redraw so the birth-details box folds away and the chart is in view
+    st.session_state.gen_count = st.session_state.get("gen_count", 0) + 1
+    st.rerun()
 
 
 def render_chart(lagna_rasi, placements, title, degrees=None, flags=None, theme="cream", om=False):
@@ -537,18 +569,10 @@ if kundli:
     flags = {k: v["flags"] for k, v in chart["planet_status"].items()}
 
     st.divider()
-    st.subheader(f"{T('horoscope_of')} — {kundli['display_name']}")
+    st.subheader(f"{T('horoscope_of_north' if CHART_STYLE == 'north' else 'horoscope_of')} — {kundli['display_name']}")
     st.caption(kundli["caption"])
     if kundli["chart"].get("dst_note"):
         st.warning(T(f"dst_{kundli['chart']['dst_note']}"))
-
-    _safe_name = re.sub(r"[^A-Za-z0-9]+", "_", kundli["display_name"]).strip("_") or "kundli"
-    st.download_button(
-        T("download"),
-        data=kundli_file_bytes(kundli),
-        file_name=f"kundli_{_safe_name}_{inputs['birth_date']}.json",
-        mime="application/json",
-    )
 
     m1, m2, m3, m4 = st.columns(4)
     m1.metric(T("m_lagna"), rasi_label(lagna["rasi"], RASIS, LANG), format_dms(lagna["deg"]))

@@ -43,17 +43,41 @@ APP_CSS = """
   background: linear-gradient(90deg, #5B1230 0%, #E07A1F 100%); color: #FFFFFF;
 }
 
-/* Tabs as pills */
-.stTabs [data-baseweb="tab-list"] { gap: 6px; flex-wrap: wrap; border-bottom: none; }
-.stTabs [data-baseweb="tab"] {
-  background: #F8E9D2; border-radius: 999px; padding: 6px 14px; height: auto;
-  color: #6B3A1E; font-weight: 600; border: 1px solid #EBC99A;
+/* Folder tabs: tabs sit on a maroon line, the chosen one joins the panel below */
+.stTabs [data-baseweb="tab-list"] {
+  gap: 3px; flex-wrap: wrap; row-gap: 4px; border-bottom: 3px solid #7B1E3A;
+  padding: 0 6px; align-items: flex-end;
 }
+.stTabs [data-baseweb="tab"] {
+  background: #F8E9D2; border: 1px solid #EBC99A; border-bottom: none;
+  border-radius: 10px 10px 0 0; padding: 7px 14px; height: auto; margin: 0;
+  color: #6B3A1E; font-weight: 600; white-space: nowrap;
+}
+.stTabs [data-baseweb="tab"]:hover { background: #FCE0BC; color: #7B1E3A; }
 .stTabs [aria-selected="true"] {
-  background: linear-gradient(90deg, #7B1E3A, #C2410C) !important; color: #FFF6E5 !important;
-  border-color: transparent;
+  background: linear-gradient(180deg, #7B1E3A, #9E2F2A) !important; color: #FFF6E5 !important;
+  border-color: #7B1E3A; padding-top: 9px;
 }
 .stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] { display: none; }
+.stTabs [data-baseweb="tab-panel"] {
+  background: #FFFDF8; border: 1px solid #EBC99A; border-top: none;
+  border-radius: 0 0 14px 14px; padding: 16px 14px 10px;
+  box-shadow: 0 6px 16px rgba(123,30,58,0.06);
+}
+/* Tabs inside a tab (e.g. dasha periods) stay lighter */
+.stTabs .stTabs [data-baseweb="tab-list"] { border-bottom-width: 2px; border-bottom-color: #C2410C; }
+.stTabs .stTabs [aria-selected="true"] { background: #C2410C !important; }
+
+/* Save button: quiet outline */
+.stDownloadButton > button, .stDownloadButton > button:hover {
+  background: #FFF8EE; color: #7B1E3A; border: 1px solid #EBC99A; box-shadow: none;
+}
+.stDownloadButton > button:hover { background: #FCE9CF; }
+
+/* Popover button for opening a saved kundli: plain outline, not a big gradient */
+[data-testid="stPopover"] button {
+  background: #FFF8EE; color: #7B1E3A; border: 1px solid #EBC99A; border-radius: 999px; font-weight: 600;
+}
 
 /* Metric cards */
 [data-testid="stMetric"] {
