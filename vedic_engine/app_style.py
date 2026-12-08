@@ -215,7 +215,7 @@ SWIPE_JS = """
     // In Predictions, a swipe first moves through Monthly, Yearly, 5 Years and Shani periods;
     // past the last (or before the first) of those it moves to the next (or previous) topic.
     var outerSel = tabsOf(box)[selectedIndex(box)];
-    if (outerSel && outerSel.textContent.indexOf('\uD83D\uDD2E') >= 0) {
+    if (outerSel && outerSel.textContent.indexOf('\\uD83D\\uDD2E') >= 0) {
       var inner = visibleInnerTabs(box);
       if (inner && move(inner, dir)) return;
     }
