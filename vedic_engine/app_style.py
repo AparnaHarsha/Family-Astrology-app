@@ -75,9 +75,9 @@ APP_CSS = """
 .stTabs .stTabs [role="tab"] { padding: 3px 8px !important; }
 .stTabs .stTabs [role="tab"][aria-selected="true"] { background: #C2410C !important; border-color: #C2410C !important; }
 
-/* Swipe hint: phones and tablets only */
+/* Swipe hint: any device with a touch screen (phones, iPads, tablets, touch laptops) */
 .fva-swipe-hint { display: none; }
-@media (hover: none) and (pointer: coarse) {
+@media (any-pointer: coarse) {
   .fva-swipe-hint { display: block; text-align: center; font-size: 0.8rem; color: #8c6d46; margin: 2px 0 4px; }
 }
 
@@ -166,14 +166,46 @@ SWIPE_JS = """
     return found;
   }
 
+  // Phones, iPads, tablets and touch-screen laptops all send touch events; a few laptop
+  // browsers send only pointer events (finger or pen), so those are handled too.
+  var lastX = 0, lastY = 0, gotTouch = false;
+
+  function begin(x, y, el) {
+    sx = lastX = x; sy = lastY = y; st = Date.now(); target = el;
+  }
+
   doc.addEventListener('touchstart', function (e) {
+    gotTouch = true;
     if (e.touches.length !== 1) { target = null; return; }
-    sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); target = e.target;
+    begin(e.touches[0].clientX, e.touches[0].clientY, e.target);
   }, {passive: true});
 
   doc.addEventListener('touchend', function (e) {
+    var t = e.changedTouches[0];
+    finish(t.clientX, t.clientY);
+  }, {passive: true});
+
+  function isFinger(e) { return e.pointerType === 'touch' || e.pointerType === 'pen'; }
+  doc.addEventListener('pointerdown', function (e) {
+    if (gotTouch || !isFinger(e) || !e.isPrimary) return;
+    begin(e.clientX, e.clientY, e.target);
+  }, {passive: true});
+  doc.addEventListener('pointermove', function (e) {
+    if (gotTouch || !isFinger(e) || !target) return;
+    lastX = e.clientX; lastY = e.clientY;
+  }, {passive: true});
+  doc.addEventListener('pointerup', function (e) {
+    if (gotTouch || !isFinger(e)) return;
+    finish(e.clientX, e.clientY);
+  }, {passive: true});
+  doc.addEventListener('pointercancel', function (e) {
+    if (gotTouch || !isFinger(e)) return;
+    finish(lastX, lastY);
+  }, {passive: true});
+
+  function finish(x, y) {
     if (!target) return;
-    var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy, el = target;
+    var dx = x - sx, dy = y - sy, el = target;
     target = null;
     if (Date.now() - st > 800 || Math.abs(dx) < 70 || Math.abs(dx) < 1.8 * Math.abs(dy)) return;
     if (scrollsSideways(el)) return;
@@ -199,7 +231,7 @@ SWIPE_JS = """
       var bar = box.querySelector('[role="tablist"]');
       if (bar.getBoundingClientRect().top < 0) bar.scrollIntoView({behavior: 'smooth', block: 'start'});
     }, 60);
-  }, {passive: true});
+  }
 })();
 </script>
 """

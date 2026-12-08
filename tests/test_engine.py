@@ -376,6 +376,6 @@ def test_swipe_script_and_hint():
     import vedic_engine.i18n_render  # noqa: F401  (adds the hint text)
     from vedic_engine.i18n import t
 
-    assert "touchstart" in SWIPE_JS and "touchend" in SWIPE_JS and "__fvaSwipe" in SWIPE_JS
-    assert ".fva-swipe-hint" in APP_CSS and "pointer: coarse" in APP_CSS
+    assert "touchstart" in SWIPE_JS and "touchend" in SWIPE_JS and "pointerdown" in SWIPE_JS and "__fvaSwipe" in SWIPE_JS
+    assert ".fva-swipe-hint" in APP_CSS and "any-pointer: coarse" in APP_CSS
     assert all(t("swipe_hint", lang) for lang in ("en", "kn", "te", "ta", "hi"))
