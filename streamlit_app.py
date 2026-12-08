@@ -95,6 +95,8 @@ from vedic_engine.prediction import (
     stars,
     summary_rows,
 )
+from vedic_engine.shani import KINDS as SHANI_KINDS, next_up as shani_next_up, period_rows as shani_rows
+from vedic_engine.shani import running_now as shani_running_now, shani_periods
 from vedic_engine.transit import calculate_transits
 from vedic_engine.vargas import SHODASHAVARGA, VARGA_SIGNIFICATION
 from vedic_engine.yogas import CHECKED_YOGAS
@@ -710,7 +712,9 @@ if kundli:
         today = datetime.date.today()
         year_options = list(range(today.year - 10, today.year + 21))
         this_year = year_options.index(today.year)
-        p_month, p_year, p_5yr = st.tabs(["🗓️ " + T("pr_month"), "📅 " + T("pr_year"), "🧭 " + T("pr_5yr")])
+        p_month, p_year, p_5yr, p_shani = st.tabs(
+            ["🗓️ " + T("pr_month"), "📅 " + T("pr_year"), "🧭 " + T("pr_5yr"), "🪐 " + T("sh_tab")]
+        )
 
         with p_month:
             pm1, pm2 = st.columns(2)
@@ -785,6 +789,21 @@ if kundli:
 
             show_html(section_header_html("🔄 " + T("pr_turning"), "teal", T("pr_turning_note")))
             st.markdown("\n".join(f"- {event_text(e, LANG)}" for e in f_res["events"]) or T("pr_no_events"))
+
+        with p_shani:
+            sh = shani_periods(chart, kundli["ayanamsa_mode"])
+            st.caption(t_fmt("sh_moon", LANG, sign=rasi_label(moon["rasi"], RASIS, LANG)) + " " + T("sh_note"))
+            now_lines = shani_running_now(sh, today, LANG)
+            if now_lines:
+                st.warning(f"**{T('sh_now_title')}**\n\n" + "\n".join(f"- {x}" for x in now_lines))
+            else:
+                st.success(T("sh_none_now"))
+            next_lines = shani_next_up(sh, today, LANG)
+            if next_lines:
+                st.info(f"**{T('sh_next_title')}**\n\n" + "\n".join(f"- {x}" for x in next_lines))
+            for (kind, _), theme in zip(SHANI_KINDS, ("rose", "sky", "peach", "lavender", "teal")):
+                show_html(section_header_html("🪐 " + T("sh_" + kind), theme, T("sh_d_" + kind)))
+                show_html(html_table(pd.DataFrame(shani_rows(kind, sh[kind], today, LANG)), theme))
 
     with tab_birth:
         b1, b2 = st.columns(2)

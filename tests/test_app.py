@@ -55,6 +55,8 @@ def test_app_generates_and_renders_all_tabs():
     assert any("March" in str(o) and "2020" in str(o) for o in at.radio(key="pr_5yr_pick").options)
     at.radio(key="pr_5yr_mode").set_value("auto")
     at = at.run()
+    page = " ".join(m.value for m in at.markdown)
+    assert "Sade Sati" in page and "Ashtama Shani" in page and "Shashtashtama Shani" in page
 
     # North Indian chart style
     at.selectbox(key="chart_style").set_value("north")

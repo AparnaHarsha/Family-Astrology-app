@@ -345,3 +345,27 @@ def test_outer_planets_sub_lords_and_bhava_columns(chart):
     assert list(chart["bhava_table"].columns) == ["Bhava", "Bh. Sign", "Bh. Begin", "Sign", "Mid Bhava", "Planets (Chalit)"]
     kp = kp_table(chart["lagna"]["lon"], chart["grahas"], chart["outer_planets"])
     assert {"Uranus", "Neptune", "Pluto"} <= set(kp["Planet"]) and "Pada" in kp.columns
+
+
+def test_shani_periods(chart):
+    from vedic_engine.shani import KINDS, next_up, period_rows, running_now, shani_periods
+
+    res = shani_periods(chart, swe.SIDM_LAHIRI)
+    assert chart["grahas"]["Chandra (Moon)"]["rasi"] == "Makara"
+    # Makara Moon: Sade Sati from Saturn entering Dhanu (Jan 2017) to leaving Kumbha (Mar 2025),
+    # the Jun-Oct 2017 retrograde dip back into Vrischika is joined in
+    ss = next(p for p in res["sadesati"] if p["start"].year == 2017)
+    assert ss["start"].month == 1 and (ss["end"].year, ss["end"].month) == (2025, 3)
+    assert set(ss["phases"]) == {12, 1, 2}
+    assert ss["phases"][12][0] == ss["start"] and ss["phases"][2][1] == ss["end"]
+    assert all(p["houses"] == [8] for p in res["ashtama"])
+    assert all(set(p["houses"]) <= {1, 4, 7, 10} for p in res["kantaka"])
+    assert all(set(p["houses"]) <= {6, 8} for p in res["shashtashtama"])
+    assert len(res["sadesati"]) >= 3
+    today = datetime.date(2023, 6, 1)
+    assert any("Sade Sati" in x for x in running_now(res, today, "en"))
+    assert next_up(res, today, "en")
+    for lang in ("en", "kn", "te", "ta", "hi"):
+        for kind, _ in KINDS:
+            rows = period_rows(kind, res[kind], today, lang)
+            assert rows and all(len(r) == len(rows[0]) for r in rows)
