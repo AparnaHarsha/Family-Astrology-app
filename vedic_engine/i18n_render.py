@@ -311,6 +311,11 @@ _PHRASES = [
 
 # Messages with values filled in (use t_fmt)
 _TEXT.update({
+    "gender": ("Gender", "ಲಿಂಗ", "లింగం", "பாலினம்", "लिंग"),
+    "g_pick": ("Choose", "ಆಯ್ಕೆಮಾಡಿ", "ఎంచుకోండి", "தேர்ந்தெடு", "चुनें"),
+    "g_male": ("Male", "ಪುರುಷ", "పురుషుడు", "ஆண்", "पुरुष"),
+    "g_female": ("Female", "ಸ್ತ್ರೀ", "స్త్రీ", "பெண்", "स्त्री"),
+    "g_other": ("Other", "ಇತರ", "ఇతర", "மற்றவை", "अन्य"),
     "unlock_title": ("🔒 A kundli is kept on this device. Enter your PIN to open it.",
                      "🔒 ಈ ಸಾಧನದಲ್ಲಿ ಒಂದು ಜಾತಕ ಉಳಿದಿದೆ. ತೆರೆಯಲು ನಿಮ್ಮ PIN ನಮೂದಿಸಿ.",
                      "🔒 ఈ పరికరంలో ఒక జాతకం ఉంది. తెరవడానికి మీ PIN నమోదు చేయండి.",
@@ -621,6 +626,16 @@ def _build_tables():
         exact[lang] = {**w, **e}
         words[lang] = (w, pattern)
     return exact, words
+
+
+# Birth details: gender, age, balance dasha, Mangal Dosha
+_WORDS += [
+    ("Gender", "ಲಿಂಗ", "లింగం", "பாலினம்", "लिंग"),
+    ("Age", "ವಯಸ್ಸು", "వయస్సు", "வயது", "आयु"),
+    ("Balance Dasha at Birth", "ಜನ್ಮ ಸಮಯದ ಶಿಷ್ಟ ದಶೆ", "జన్మ సమయ శేష దశ", "பிறப்பின் போது இருப்பு தசை",
+     "जन्म के समय शेष दशा"),
+    ("Mangal Dosha", "ಕುಜ ದೋಷ", "కుజ దోషం", "செவ்வாய் தோஷம்", "मंगल दोष"),
+]
 
 
 _EXACT, _WORDMAP = _build_tables()

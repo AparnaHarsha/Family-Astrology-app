@@ -403,3 +403,21 @@ def test_browser_store_locks_with_pin():
     assert res and read_payload(res[0])["inputs"] == inputs and res[1] == key
     assert valid_pin("1234") and valid_pin("12345678")
     assert not valid_pin("123") and not valid_pin("12a4") and not valid_pin("123456789")
+
+
+def test_mangal_dosha_rules():
+    from vedic_engine.mangal import JUPITER, MARS, MOON, VENUS, detail_items, mangal_dosha, summary_text
+
+    def make(mars, jup, lagna="Mesha", moon="Mesha", venus="Mesha"):
+        return {"lagna": {"rasi": lagna},
+                "grahas": {MARS: {"rasi": mars}, MOON: {"rasi": moon}, VENUS: {"rasi": venus}, JUPITER: {"rasi": jup}}}
+
+    md = mangal_dosha(make("Tula", "Vrishabha"))  # Mars 7th from all three, no cancellation
+    assert md["result"] == "md_present" and md["dosha_from"] == ["lagna", "moon", "venus"]
+    assert mangal_dosha(make("Tula", "Mesha"))["cancel"] == ["md_c_jup_aspect"]  # Jupiter's 7th aspect
+    assert mangal_dosha(make("Tula", "Mesha"))["result"] == "md_cancelled"
+    assert "md_c_own" in mangal_dosha(make("Vrischika", "Vrishabha"))["cancel"]  # 8th, but own sign
+    assert mangal_dosha(make("Mithuna", "Vrishabha"))["result"] == "md_none"  # 3rd from all
+    for lang in ("en", "kn", "te", "ta", "hi"):
+        assert summary_text(md, lang) and len(detail_items(md, lang)) == 5
+    assert summary_text(md, "en").startswith("Present — from: Lagna (7th)")

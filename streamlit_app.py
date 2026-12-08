@@ -74,6 +74,7 @@ from vedic_engine.ashtakavarga import (
 from vedic_engine.jaimini import compute_karakamsha, karaka_table
 from vedic_engine.friendship import friendship_tables
 from vedic_engine.kp import kp_table
+from vedic_engine.mangal import detail_items as mangal_items, mangal_dosha, summary_text as mangal_summary
 from vedic_engine.shadbala import (
     SHORT as SB_SHORT,
     bhava_bala_table,
@@ -137,6 +138,21 @@ def build_safe_date(year: int, month: int, day: int) -> datetime.date:
     max_day = calendar.monthrange(clamped_year, clamped_month)[1]
     clamped_day = max(1, min(max_day, int(day)))
     return datetime.date(clamped_year, clamped_month, clamped_day)
+
+
+def age_text(born: datetime.date, today: datetime.date) -> str:
+    """Age today as 'Y Years M Months D Days' (translated through L)."""
+    if born > today:
+        return "—"
+    y, m, d = today.year - born.year, today.month - born.month, today.day - born.day
+    if d < 0:
+        m -= 1
+        prev_year, prev_month = (today.year, today.month - 1) if today.month > 1 else (today.year - 1, 12)
+        d += calendar.monthrange(prev_year, prev_month)[1]
+    if m < 0:
+        y -= 1
+        m += 12
+    return f"{y} Years {m} Months {d} Days"
 
 
 @st.cache_data(show_spinner=False)
@@ -249,6 +265,7 @@ def fill_form(inp: dict) -> None:
     tm = datetime.time.fromisoformat(inp["birth_time"])
     name = inp.get("name") or ""
     ss.f_name = "" if name == "Family Member" else name
+    ss.f_gender = inp.get("gender") or None
     ss.birth_year, ss.birth_month, ss.birth_day = d.year, d.month, d.day
     ss.f_time, ss.f_seconds = tm.replace(second=0), tm.second
     ss.f_city = inp.get("city_query") or inp.get("address") or ""
@@ -521,6 +538,10 @@ def fill_coords_from_city(force: bool = False) -> None:
 
 with details_box.form("birth_details_form"):
     name = st.text_input(T("name"), placeholder="e.g., Family Member", key="f_name")
+    gender_val = st.selectbox(
+        T("gender"), ["male", "female", "other"], index=None, placeholder=T("g_pick"),
+        format_func=lambda g: T("g_" + g), key="f_gender",
+    )
 
     st.markdown(f"**{T('dob')}**")
     d_col1, d_col2, d_col3 = st.columns([1.2, 1.4, 1])
@@ -672,6 +693,7 @@ if submitted:
         st.session_state.kundli = build_kundli(
             {
                 "name": display_name,
+                "gender": gender_val or "",
                 "birth_date": birth_date.isoformat(),
                 "birth_time": birth_time.strftime("%H:%M:%S"),
                 "city_query": birth_city.strip(),
@@ -952,12 +974,20 @@ if kundli:
 
     with tab_birth:
         b1, b2 = st.columns(2)
+        birth_dt = chart["local_dt"]
+        _b_periods = compute_vimshottari_periods(moon["lon"], birth_dt)
+        _b_bal = next((p for p in _b_periods if p["start"] <= birth_dt < p["end"]), _b_periods[0])
+        _b_bal_years = (_b_bal["end"] - birth_dt).total_seconds() / 86400.0 / YEAR_DAYS
+        mangal = mangal_dosha(chart)
+        _gender = inputs.get("gender") or ""
         with b1:
             show_html(section_header_html("📜 Birth Details", "cream"))
             birth_items = {
                 "Name": kundli["display_name"],
+                "Gender": T("g_" + _gender) if _gender else "—",
                 "Date of Birth": inputs["birth_date"],
                 "Time of Birth": inputs["birth_time"],
+                "Age": age_text(datetime.date.fromisoformat(inputs["birth_date"]), datetime.date.today()),
                 "Place": place_text(inputs),
                 **({"Pincode": inputs["pincode"]} if inputs.get("pincode") else {}),
                 "Latitude": coord_text(float(inputs["lat"]), True),
@@ -974,11 +1004,15 @@ if kundli:
                 "Rashi (Moon Sign)": moon["rasi"],
                 "Sun Sign (sidereal)": sun["rasi"],
                 "Janma Nakshatra": f"{moon['nakshatra']} Pada {moon['pada']}",
+                "Balance Dasha at Birth": f"{L(_b_bal['lord'])} Mahadasha — {L(span_text(_b_bal_years))}",
+                "Mangal Dosha": mangal_summary(mangal, LANG),
             }
             show_html(key_value_table(birth_items, "cream"))
         with b2:
             show_html(section_header_html("🌗 Janma Panchang", "peach", "At the moment of birth"))
             show_html(key_value_table(chart["panchang"], "peach"))
+            show_html(section_header_html("🔴 " + T("md_title"), "rose", T("md_note")))
+            show_html(key_value_table(mangal_items(mangal, LANG), "rose"))
 
     with tab_planets:
         show_html(section_header_html("🪐 Planets — Sign, Degree, Nakshatra, Pada", "sky"))

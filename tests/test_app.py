@@ -18,6 +18,7 @@ def test_app_generates_and_renders_all_tabs():
     at.selectbox(key="birth_month").set_value(1)
     at.number_input(key="birth_day").set_value(18)
     at.time_input[0].set_value(datetime.time(18, 40))
+    at.selectbox(key="f_gender").set_value("female")
     at = _generate(at)
 
     assert not at.exception, at.exception
@@ -57,6 +58,8 @@ def test_app_generates_and_renders_all_tabs():
     at = at.run()
     page = " ".join(m.value for m in at.markdown)
     assert "fva-swipe-hint" in page
+    for word in ("Female", "Age", "Balance Dasha at Birth", "Mangal Dosha", "Mars from Venus"):
+        assert word in page, word
     # Keep the kundli on this device with a PIN
     at.text_input(key="keep_pin").set_value("2468")
     at.text_input(key="keep_pin2").set_value("2468")
