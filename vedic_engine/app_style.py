@@ -43,30 +43,37 @@ APP_CSS = """
   background: linear-gradient(90deg, #5B1230 0%, #E07A1F 100%); color: #FFFFFF;
 }
 
-/* Folder tabs: tabs sit on a maroon line, the chosen one joins the panel below */
-.stTabs [data-baseweb="tab-list"] {
-  gap: 3px; flex-wrap: wrap; row-gap: 4px; border-bottom: 3px solid #7B1E3A;
-  padding: 0 6px; align-items: flex-end;
+/* Folder tabs: every tab is a clear button with a border, all tabs wrap onto the screen
+   (no hidden ones off to the right), and the chosen one joins the panel below.
+   Uses role="tab" selectors, which work in every Streamlit version. */
+.stTabs [role="tablist"] {
+  display: flex !important; flex-wrap: wrap !important; gap: 6px !important;
+  overflow: visible !important; border-bottom: 3px solid #7B1E3A !important;
+  padding: 4px 6px 0 6px !important; align-items: flex-end;
 }
-.stTabs [data-baseweb="tab"] {
-  background: #F8E9D2; border: 1px solid #EBC99A; border-bottom: none;
-  border-radius: 10px 10px 0 0; padding: 7px 14px; height: auto; margin: 0;
-  color: #6B3A1E; font-weight: 600; white-space: nowrap;
+.stTabs [role="tab"] {
+  background: #F8E9D2 !important; border: 1px solid #DDB27A !important; border-bottom: none !important;
+  border-radius: 10px 10px 0 0 !important; padding: 8px 14px !important; height: auto !important;
+  margin: 0 !important; color: #6B3A1E !important; font-weight: 600 !important; white-space: nowrap;
+  box-shadow: 0 -1px 4px rgba(123,30,58,0.08); transition: background .15s, transform .15s;
 }
-.stTabs [data-baseweb="tab"]:hover { background: #FCE0BC; color: #7B1E3A; }
-.stTabs [aria-selected="true"] {
+.stTabs [role="tab"] p { font-weight: 600 !important; font-size: 0.95rem; }
+.stTabs [role="tab"]:hover { background: #FCE0BC !important; color: #7B1E3A !important; transform: translateY(-2px); }
+.stTabs [role="tab"][aria-selected="true"] {
   background: linear-gradient(180deg, #7B1E3A, #9E2F2A) !important; color: #FFF6E5 !important;
-  border-color: #7B1E3A; padding-top: 9px;
+  border-color: #7B1E3A !important; transform: none;
 }
-.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] { display: none; }
-.stTabs [data-baseweb="tab-panel"] {
+.stTabs [role="tab"][aria-selected="true"] p { color: #FFF6E5 !important; }
+.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] { display: none !important; }
+.stTabs [role="tabpanel"] {
   background: #FFFDF8; border: 1px solid #EBC99A; border-top: none;
-  border-radius: 0 0 14px 14px; padding: 16px 14px 10px;
+  border-radius: 0 0 14px 14px; padding: 16px 14px 10px !important;
   box-shadow: 0 6px 16px rgba(123,30,58,0.06);
 }
 /* Tabs inside a tab (e.g. dasha periods) stay lighter */
-.stTabs .stTabs [data-baseweb="tab-list"] { border-bottom-width: 2px; border-bottom-color: #C2410C; }
-.stTabs .stTabs [aria-selected="true"] { background: #C2410C !important; }
+.stTabs .stTabs [role="tablist"] { border-bottom: 2px solid #C2410C !important; }
+.stTabs .stTabs [role="tab"] { padding: 5px 11px !important; }
+.stTabs .stTabs [role="tab"][aria-selected="true"] { background: #C2410C !important; border-color: #C2410C !important; }
 
 /* Save button: quiet outline */
 .stDownloadButton > button, .stDownloadButton > button:hover {
