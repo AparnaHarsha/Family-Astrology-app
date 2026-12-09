@@ -1031,7 +1031,7 @@ if kundli:
         show_html(section_header_html("🏠 Bhava Madhya & Chalit Table (Sripati)", "mint"))
         show_html(html_table(chart["bhava_table"], "mint"))
         show_html(section_header_html("📐 Bhava Madhya aspects", "mint", "CN conjunction, OP opposition, TR trine, SQ square, SX sextile, SS semi-sextile, NN novile, SSQ semi-square, QI quintile, QC quincunx. Weight 1.00 = exact."))
-        show_html(html_table(chart["bhava_aspects"], "mint"))
+        show_html(html_table(chart["bhava_aspects"], "mint"))bhav_madhya_grid.py
 
     with tab_vargas:
         labels = [f"{code} — {nm}" for code, nm, _ in SHODASHAVARGA]
