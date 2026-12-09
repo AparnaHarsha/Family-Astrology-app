@@ -50,9 +50,55 @@ def format_coordinate(value: float, is_latitude: bool) -> str:
     return f"{d}{hemi}{m:02d}"
 
 
-def lookup_location_details(city_query: str):
+_ALIASES = (("orissa", "odisha"), ("bangalore", "bengaluru"), ("mysore", "mysuru"), ("bombay", "mumbai"),
+            ("madras", "chennai"), ("calcutta", "kolkata"))
+
+
+def _candidates(query: str) -> list:
+    """The typed place first, then other readings of it, so near-misses are still found:
+    'A or B' is tried as A and as B, old names get their new spelling, the most specific part
+    is dropped, India is added, and a single e/a slip in the first word is tried last."""
+    q = re.sub(r"\s+", " ", str(query)).strip(" ,")
+    base = [q]
+    for alt in re.split(r"\s+(?:or|/)\s+", q, flags=re.I):
+        base.append(alt.strip(" ,"))
+    for item in list(base):
+        for old, new in _ALIASES:
+            if old in item.lower():
+                base.append(re.sub(old, new, item, flags=re.I))
+    out = []
+    for item in base:
+        out.append(item)
+        parts = [p.strip() for p in item.split(",") if p.strip()]
+        if len(parts) > 1:
+            out.append(", ".join(parts[1:]))
+        if "india" not in item.lower():
+            out.append(f"{item}, India")
+    first = q.split(",")[0].split(" ")[0]
+    rest = q[len(first):]
+    for i, ch in enumerate(first):
+        if i and ch.lower() in "ea":
+            slip = first[:i] + ("a" if ch.lower() == "e" else "e") + first[i + 1:]
+            out.append(f"{slip}{rest}, India")
+    seen, unique = set(), []
+    for item in out:
+        if item and item.lower() not in seen:
+            seen.add(item.lower())
+            unique.append(item)
+    return unique[:14]
+
+
+def _geocode(city_query: str, language: str | None = None):
     geolocator = Nominatim(user_agent="family_astrology_app_2026", timeout=10)
-    location = geolocator.geocode(city_query.strip())
+    for candidate in _candidates(city_query):
+        location = geolocator.geocode(candidate, language=language) if language else geolocator.geocode(candidate)
+        if location:
+            return location
+    return None
+
+
+def lookup_location_details(city_query: str):
+    location = _geocode(city_query)
     if not location:
         return None
     tz_name = _TF.timezone_at(lng=location.longitude, lat=location.latitude)
@@ -77,6 +123,5 @@ def clean_address(address: str) -> str:
 
 def localized_address(city_query: str, lang: str):
     """The same place's address written in another language (e.g. 'kn'), or None."""
-    geolocator = Nominatim(user_agent="family_astrology_app_2026", timeout=10)
-    location = geolocator.geocode(city_query.strip(), language=lang)
+    location = _geocode(city_query, lang)
     return location.address if location else None

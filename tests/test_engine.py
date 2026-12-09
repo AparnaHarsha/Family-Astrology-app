@@ -431,3 +431,12 @@ def test_bhava_aspect_table():
     assert list(df.columns) == ["Bhava", "Graha", "Aspect", "Degree", "Orb", "Weight"]
     assert df.iloc[0]["Aspect"] == "CN" and df.iloc[0]["Weight"] == "1.00"
     assert ((df["Bhava"] == 1) & (df["Aspect"] == "TR")).any()  # 130.5 is 120.5 from 10
+
+
+def test_location_candidates():
+    from vedic_engine.location import _candidates
+
+    c = _candidates("Sunebeda orissa or koraput")
+    assert c[0] == "Sunebeda orissa or koraput" and "koraput" in c and "Sunebeda odisha" in c
+    assert "Sunabeda orissa or koraput, India" in c or any(x.startswith("Sunabeda") for x in c)
+    assert len(c) <= 14
