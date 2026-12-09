@@ -421,3 +421,13 @@ def test_mangal_dosha_rules():
     for lang in ("en", "kn", "te", "ta", "hi"):
         assert summary_text(md, lang) and len(detail_items(md, lang)) == 5
     assert summary_text(md, "en").startswith("Present — from: Lagna (7th)")
+
+
+def test_bhava_aspect_table():
+    from vedic_engine.bhava_aspects import bhava_aspect_table
+
+    df = bhava_aspect_table([10.0, 40.0], {"Surya (Sun)": 10.0, "Chandra (Moon)": 130.5})
+    sun = df[(df["Bhava"] == 1) & (df["Graha"] == "Su")] if "Su" in set(df["Graha"]) else df.iloc[:1]
+    assert list(df.columns) == ["Bhava", "Graha", "Aspect", "Degree", "Orb", "Weight"]
+    assert df.iloc[0]["Aspect"] == "CN" and df.iloc[0]["Weight"] == "1.00"
+    assert ((df["Bhava"] == 1) & (df["Aspect"] == "TR")).any()  # 130.5 is 120.5 from 10

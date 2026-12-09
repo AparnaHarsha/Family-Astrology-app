@@ -15,6 +15,7 @@ from .planet_status import compute_planet_status
 from .swe_lock import with_swe_lock
 from .vargas import compute_shodashavarga
 from .yogas import detect_yogas
+from .bhava_aspects import bhava_aspect_table
 
 swe.set_sid_mode(swe.SIDM_LAHIRI)
 SIDEREAL_FLAGS = swe.FLG_SIDEREAL | swe.FLG_SPEED
@@ -348,6 +349,7 @@ def calculate_vedic_chart(
             }
         )
     bhava_table = pd.DataFrame(bhava_rows)
+    bhava_aspects = bhava_aspect_table(bhava_madhya, {k: v["lon"] for k, v in graha_map.items()})
 
     panchang = compute_panchang(
         jd_ut=jd_ut,
@@ -430,6 +432,7 @@ def calculate_vedic_chart(
         "varga_table": varga_table,
         "varga_house_table": varga_house_table,
         "bhava_table": bhava_table,
+        "bhava_aspects": bhava_aspects,
         "bhava_madhya": bhava_madhya,
         "dst_hours": dst_hours,
         "dst_note": dst_note,
