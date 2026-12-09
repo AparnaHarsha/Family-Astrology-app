@@ -440,3 +440,12 @@ def test_location_candidates():
     assert c[0] == "Sunebeda orissa or koraput" and "koraput" in c and "Sunebeda odisha" in c
     assert "Sunabeda orissa or koraput, India" in c or any(x.startswith("Sunabeda") for x in c)
     assert len(c) <= 14
+
+
+def test_coordinates_typed_in_place_box():
+    from vedic_engine.location import coords_from_text
+
+    lat, lon = coords_from_text("18N42 and 82E55")
+    assert abs(lat - 18.7) < 1e-9 and abs(lon - (82 + 55 / 60)) < 1e-9
+    assert coords_from_text("18.7, 82.9") == (18.7, 82.9)
+    assert coords_from_text("Bagepalli, Karnataka") is None

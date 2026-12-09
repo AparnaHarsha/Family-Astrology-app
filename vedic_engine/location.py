@@ -97,7 +97,32 @@ def _geocode(city_query: str, language: str | None = None):
     return None
 
 
+_LAT = re.compile(r"(\d{1,2}(?:\.\d+)?\s*°?\s*[NS]\s*\d{0,2}(?:\.\d+)?)", re.I)
+_LON = re.compile(r"(\d{1,3}(?:\.\d+)?\s*°?\s*[EW]\s*\d{0,2}(?:\.\d+)?)", re.I)
+_PAIR = re.compile(r"^\s*(-?\d{1,2}\.\d+)\s*[,;/ ]\s*(-?\d{1,3}\.\d+)\s*$")
+
+
+def coords_from_text(text: str):
+    """(lat, lon) when the place box holds coordinates, e.g. '18N42 and 82E55' or '18.7, 82.9'; else None."""
+    s = str(text or "")
+    try:
+        pair = _PAIR.match(s)
+        if pair:
+            return parse_coordinate(pair.group(1), True), parse_coordinate(pair.group(2), False)
+        lat, lon = _LAT.search(s), _LON.search(s)
+        if lat and lon:
+            return parse_coordinate(lat.group(1), True), parse_coordinate(lon.group(1), False)
+    except ValueError:
+        pass
+    return None
+
+
 def lookup_location_details(city_query: str):
+    typed = coords_from_text(city_query)
+    if typed:
+        lat, lon = typed
+        return {"address": f"{format_coordinate(lat, True)}, {format_coordinate(lon, False)}",
+                "lat": lat, "lon": lon, "timezone": _TF.timezone_at(lng=lon, lat=lat)}
     location = _geocode(city_query)
     if not location:
         return None
