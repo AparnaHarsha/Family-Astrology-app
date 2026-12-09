@@ -801,6 +801,12 @@ if kundli:
     st.caption(kundli["caption"])
     if kundli["chart"].get("dst_note"):
         st.warning(T(f"dst_{kundli['chart']['dst_note']}"))
+    if kundli["chart"].get("dst_hours") and st.session_state.get("f_dst", "auto") == "auto":
+        st.info(
+            f"{kundli['chart']['utc_offset_str']}: the time-zone history adds {kundli['chart']['dst_hours']:g} hour "
+            "(daylight saving or wartime clock) for this date. If your birth time is standard time (IST), "
+            "set Daylight saving to No in the birth details, and the Lagna can change."
+        )
 
     m1, m2, m3, m4 = st.columns(4)
     m1.metric(T("m_lagna"), rasi_label(lagna["rasi"], RASIS, LANG), format_dms(lagna["deg"]))
