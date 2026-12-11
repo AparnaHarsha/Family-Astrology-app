@@ -1038,6 +1038,19 @@ if kundli:
         show_html(html_table(chart["bhava_table"], "mint"))
         show_html(section_header_html("📐 Bhava Madhya aspects", "mint", "CN conjunction, OP opposition, TR trine, SQ square, SX sextile, SS semi-sextile, NN novile, SSQ semi-square, QI quintile, QC quincunx. Weight 1.00 = exact."))
         show_html(html_table(chart["bhava_aspects"], "mint"))
+        show_html(section_header_html("🌟 Sri Lagna & Indu Lagna", "gold"))
+        show_html(html_table(chart["special_lagnas"]["table"], "gold"))
+        cap(
+            "**Sri Lagna** is a special ascendant for prosperity and status. Take how far the Moon has travelled "
+            "through its nakshatra (as a fraction) and add that fraction of 360° to the Lagna. The sign it falls in, "
+            "and that sign's lord, show how well wealth and honour can grow.\n\n"
+            "**Indu Lagna** is a special ascendant for money and the flow of income. Each planet has a fixed value "
+            "(Sun 30, Moon 16, Mars 6, Mercury 8, Jupiter 10, Venus 12, Saturn 1). Add the values of the 9th lords "
+            "counted from the Lagna and from the Moon, divide by 12, and count the remainder from the Moon's sign "
+            "(the Moon's sign is 1). Planets in or aspecting this sign, and its lord, point to the sources and "
+            "strength of income.\n\n"
+            "Both are read together with the ordinary Lagna and the 2nd and 11th houses, not on their own."
+        )
 
     with tab_vargas:
         labels = [f"{code} — {nm}" for code, nm, _ in SHODASHAVARGA]

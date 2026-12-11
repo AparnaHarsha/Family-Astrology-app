@@ -16,6 +16,7 @@ from .swe_lock import with_swe_lock
 from .vargas import compute_shodashavarga
 from .yogas import detect_yogas
 from .bhava_aspects import bhava_aspect_table
+from .special_lagnas import special_lagnas
 
 swe.set_sid_mode(swe.SIDM_LAHIRI)
 SIDEREAL_FLAGS = swe.FLG_SIDEREAL | swe.FLG_SPEED
@@ -433,6 +434,7 @@ def calculate_vedic_chart(
         "varga_house_table": varga_house_table,
         "bhava_table": bhava_table,
         "bhava_aspects": bhava_aspects,
+        "special_lagnas": special_lagnas(lagna_lon, moon_lon),
         "bhava_madhya": bhava_madhya,
         "dst_hours": dst_hours,
         "dst_note": dst_note,

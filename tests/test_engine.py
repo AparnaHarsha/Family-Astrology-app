@@ -449,3 +449,13 @@ def test_coordinates_typed_in_place_box():
     assert abs(lat - 18.7) < 1e-9 and abs(lon - (82 + 55 / 60)) < 1e-9
     assert coords_from_text("18.7, 82.9") == (18.7, 82.9)
     assert coords_from_text("Bagepalli, Karnataka") is None
+
+
+def test_sri_and_indu_lagna():
+    from vedic_engine.special_lagnas import indu_lagna, sri_lagna_lon
+
+    # Moon halfway through a nakshatra adds 180 degrees
+    assert abs(sri_lagna_lon(10.0, 360 / 27 / 2) - 190.0) < 1e-9
+    # Lagna Mesha (9th lord Jupiter 10), Moon Karka (9th Meena, Jupiter 10): 20 % 12 = 8 -> 8th sign from Karka = Makara
+    r = indu_lagna("Mesha", "Karka")
+    assert r["total"] == 20 and r["count"] == 8 and r["rasi"] == "Makara"
