@@ -58,7 +58,7 @@ def test_app_generates_and_renders_all_tabs():
     at = at.run()
     page = " ".join(m.value for m in at.markdown)
     assert "fva-swipe-hint" in page
-    for word in ("Female", "Age", "Balance Dasha at Birth", "Mangal Dosha", "Mars from Venus"):
+    for word in ("Female", "Age", "Balance Dasha at Birth", "Mangal Dosha", "Mars from Venus", "Sri Lagna", "Indu Lagna", "Current Mahadasha"):
         assert word in page, word
     # Keep the kundli on this device with a PIN
     at.text_input(key="keep_pin").set_value("2468")

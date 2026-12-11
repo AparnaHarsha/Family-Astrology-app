@@ -818,41 +818,82 @@ if kundli:
     show_html(f'<div class="fva-swipe-hint">{T("swipe_hint")}</div>')
     components.html(SWIPE_JS, height=0)
 
-    (
-        tab_charts,
-        tab_predict,
-        tab_birth,
-        tab_planets,
-        tab_bhava,
-        tab_vargas,
-        tab_yogas,
-        tab_transit,
-        tab_dasha,
-        tab_ashtaka,
-        tab_jaimini,
-        tab_friend,
-        tab_kp,
-        tab_shadbala,
-        tab_ghatak,
-    ) = st.tabs(
+    sec_over, sec_charts, sec_time, sec_str, sec_adv = st.tabs(
         [
-            "🪷 " + T("tab_charts"),
-            "🔮 " + T("tab_predict"),
-            "📜 " + T("tab_birth"),
-            "🪐 " + T("tab_planets"),
-            "🏠 " + T("tab_bhava"),
-            "🔢 " + T("tab_vargas"),
-            "👑 " + T("tab_yogas"),
-            "🌍 " + T("tab_transit"),
-            "⏳ " + T("tab_dasha"),
-            "✨ " + T("tab_ashtaka"),
-            "🧭 " + T("tab_jaimini"),
-            "🤝 " + T("tab_friend"),
-            "🔭 " + T("tab_kp"),
-            "💪 " + T("tab_shadbala"),
-            "🍀 " + T("tab_ghatak"),
+            "🏵️ " + T("sec_overview"),
+            "🪷 " + T("sec_charts"),
+            "🔮 " + T("sec_timing"),
+            "💪 " + T("sec_strength"),
+            "🧭 " + T("sec_advanced"),
         ]
     )
+    with sec_charts:
+        tab_charts, tab_vargas, tab_bhava, tab_planets = st.tabs(
+            [
+                "🪷 " + T("tab_charts"),
+                "🔢 " + T("tab_vargas"),
+                "🏠 " + T("tab_bhava"),
+                "🪐 " + T("tab_planets"),
+            ]
+        )
+    with sec_time:
+        tab_predict, tab_dasha, tab_transit = st.tabs(
+            [
+                "🔮 " + T("tab_predict"),
+                "⏳ " + T("tab_dasha"),
+                "🌍 " + T("tab_transit"),
+            ]
+        )
+    with sec_str:
+        tab_yogas, tab_ashtaka, tab_shadbala, tab_friend, tab_ghatak = st.tabs(
+            [
+                "👑 " + T("tab_yogas"),
+                "✨ " + T("tab_ashtaka"),
+                "💪 " + T("tab_shadbala"),
+                "🤝 " + T("tab_friend"),
+                "🍀 " + T("tab_ghatak"),
+            ]
+        )
+    with sec_adv:
+        tab_birth, tab_jaimini, tab_kp = st.tabs(
+            [
+                "📜 " + T("tab_birth"),
+                "🧭 " + T("tab_jaimini"),
+                "🔭 " + T("tab_kp"),
+            ]
+        )
+
+    with sec_over:
+        _o_birth = chart["local_dt"]
+        _o_periods = compute_vimshottari_periods(moon["lon"], _o_birth)
+        _o_now = datetime.datetime.now()
+        _o_naive = lambda d: d.replace(tzinfo=None) if getattr(d, "tzinfo", None) else d  # noqa: E731
+        _o_md = next((p for p in _o_periods if _o_naive(p["start"]) <= _o_now < _o_naive(p["end"])), None)
+        _o_mangal = mangal_dosha(chart)
+        _o_indu = chart["special_lagnas"]["indu"]
+        _o_sri = RASIS[int(chart["special_lagnas"]["sri_lon"] // 30) % 12]
+        ov1, ov2 = st.columns([1, 1])
+        with ov1:
+            render_chart(lagna["rasi"], chart["d1_placements"], T("c_d1"), chart["d1_degrees"], flags, "cream", om=True)
+        with ov2:
+            show_html(section_header_html("🏵️ " + T("sec_overview"), "gold", kundli["display_name"]))
+            _ov_items = {
+                "Lagna": f"{rasi_label(lagna['rasi'], RASIS, LANG)} {format_dms(lagna['deg'])}",
+                "Rashi (Moon Sign)": rasi_label(moon["rasi"], RASIS, LANG),
+                "Janma Nakshatra": f"{moon['nakshatra']} Pada {moon['pada']}",
+                "Age": age_text(datetime.date.fromisoformat(inputs["birth_date"]), datetime.date.today()),
+            }
+            if _o_md:
+                _ov_items[T("ov_current")] = (
+                    f"{L(_o_md['lord'])} — {fmt_date(_o_md['start'])} → {fmt_date(_o_md['end'])}"
+                )
+            _ov_items["Mangal Dosha"] = mangal_summary(_o_mangal, LANG)
+            _ov_items["Sri Lagna"] = rasi_label(_o_sri, RASIS, LANG)
+            _ov_items["Indu Lagna"] = rasi_label(_o_indu["rasi"], RASIS, LANG)
+            show_html(key_value_table(_ov_items, "gold"))
+            show_html(section_header_html("🌗 Janma Panchang", "peach", "At the moment of birth"))
+            show_html(key_value_table(chart["panchang"], "peach"))
+        cap(T("ov_hint"))
 
     with tab_charts:
         c1, c2 = st.columns(2)
