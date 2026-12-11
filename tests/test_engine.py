@@ -456,6 +456,6 @@ def test_sri_and_indu_lagna():
 
     # Moon halfway through a nakshatra adds 180 degrees
     assert abs(sri_lagna_lon(10.0, 360 / 27 / 2) - 190.0) < 1e-9
-    # Lagna Mesha (9th lord Jupiter 10), Moon Karka (9th Meena, Jupiter 10): 20 % 12 = 8 -> 8th sign from Karka = Makara
+    # Lagna Mesha (9th lord Jupiter 10), Moon Karka (9th Meena, Jupiter 10): 20 % 12 = 8 -> 8th sign from Karka (Karka = 1) = Kumbha
     r = indu_lagna("Mesha", "Karka")
-    assert r["total"] == 20 and r["count"] == 8 and r["rasi"] == "Makara"
+    assert r["total"] == 20 and r["count"] == 8 and r["rasi"] == "Kumbha"
