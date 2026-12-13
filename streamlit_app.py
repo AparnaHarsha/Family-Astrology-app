@@ -818,11 +818,12 @@ if kundli:
     show_html(f'<div class="fva-swipe-hint">{T("swipe_hint")}</div>')
     components.html(SWIPE_JS, height=0)
 
-    sec_over, sec_charts, sec_time, sec_str, sec_adv = st.tabs(
+    sec_over, sec_charts, sec_time, sec_ashtaka, sec_str, sec_adv = st.tabs(
         [
             "🏵️ " + T("sec_overview"),
             "🪷 " + T("sec_charts"),
             "🔮 " + T("sec_timing"),
+            "✨ " + T("tab_ashtaka"),
             "💪 " + T("sec_strength"),
             "🧭 " + T("sec_advanced"),
         ]
@@ -844,11 +845,12 @@ if kundli:
                 "🌍 " + T("tab_transit"),
             ]
         )
+    with sec_ashtaka:
+        tab_ashtaka = st.container()
     with sec_str:
-        tab_yogas, tab_ashtaka, tab_shadbala, tab_friend, tab_ghatak = st.tabs(
+        tab_yogas, tab_shadbala, tab_friend, tab_ghatak = st.tabs(
             [
                 "👑 " + T("tab_yogas"),
-                "✨ " + T("tab_ashtaka"),
                 "💪 " + T("tab_shadbala"),
                 "🤝 " + T("tab_friend"),
                 "🍀 " + T("tab_ghatak"),
