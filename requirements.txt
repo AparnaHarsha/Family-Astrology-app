@@ -5,3 +5,4 @@ timezonefinder
 geopy
 pandas
 cryptography
+fpdf2

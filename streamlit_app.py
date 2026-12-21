@@ -74,6 +74,7 @@ from vedic_engine.ashtakavarga import (
 from vedic_engine.jaimini import compute_karakamsha, karaka_table
 from vedic_engine.friendship import friendship_tables
 from vedic_engine.kp import kp_table
+from vedic_engine.pdf_report import age_text_en, build_pdf
 from vedic_engine.mangal import detail_items as mangal_items, mangal_dosha, summary_text as mangal_summary
 from vedic_engine.shadbala import (
     SHORT as SB_SHORT,
@@ -817,6 +818,43 @@ if kundli:
         st.caption(T("tables_note"))
     show_html(f'<div class="fva-swipe-hint">{T("swipe_hint")}</div>')
     components.html(SWIPE_JS, height=0)
+
+    try:
+        _pd_birth = chart["local_dt"]
+        _pd_periods = compute_vimshottari_periods(moon["lon"], _pd_birth)
+        _pd_mangal = mangal_dosha(chart)
+        _pd_details = {
+            "Name": kundli["display_name"],
+            "Gender": (inputs.get("gender") or "-").capitalize(),
+            "Date of Birth": inputs["birth_date"],
+            "Time of Birth": inputs["birth_time"],
+            "Age": age_text_en(datetime.date.fromisoformat(inputs["birth_date"]), datetime.date.today()),
+            "Place": clean_address(inputs.get("address") or inputs.get("city_query") or "") or "-",
+            "Latitude": format_coordinate(float(inputs["lat"]), True),
+            "Longitude": format_coordinate(float(inputs["lon"]), False),
+            "Time Zone": chart["utc_offset_str"],
+            "Lagna": f"{lagna['rasi']} {format_dms(lagna['deg'])}",
+            "Rashi (Moon Sign)": moon["rasi"],
+            "Sun Sign (sidereal)": sun["rasi"],
+            "Janma Nakshatra": f"{moon['nakshatra']} Pada {moon['pada']}",
+            "Mangal Dosha": mangal_summary(_pd_mangal, "en"),
+        }
+        _pd_args = (
+            kundli["display_name"], _pd_details, chart, mangal_summary(_pd_mangal, "en"),
+            mangal_items(_pd_mangal, "en"), _pd_periods,
+        )
+        _pd_file = re.sub(r"[^A-Za-z0-9_-]+", "_", kundli["display_name"]).strip("_") or "kundli"
+        dl1, dl2, _dl_gap = st.columns([1, 1, 2])
+        dl1.download_button(
+            "📄 PDF — one-page summary", data=build_pdf("summary", *_pd_args), file_name=f"{_pd_file}_summary.pdf",
+            mime="application/pdf", key="dl_pdf_one", use_container_width=True,
+        )
+        dl2.download_button(
+            "📘 PDF — full report", data=build_pdf("full", *_pd_args), file_name=f"{_pd_file}_kundli.pdf",
+            mime="application/pdf", key="dl_pdf_full", use_container_width=True,
+        )
+    except Exception as _pdf_err:  # the PDF is a convenience: never break the page
+        st.caption(f"PDF could not be prepared ({type(_pdf_err).__name__}).")
 
     sec_over, sec_charts, sec_time, sec_ashtaka, sec_str, sec_adv = st.tabs(
         [

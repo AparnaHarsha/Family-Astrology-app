@@ -459,3 +459,18 @@ def test_sri_and_indu_lagna():
     # Lagna Mesha (9th lord Jupiter 10), Moon Karka (9th Meena, Jupiter 10): 20 % 12 = 8 -> 8th sign from Karka (Karka = 1) = Kumbha
     r = indu_lagna("Mesha", "Karka")
     assert r["total"] == 20 and r["count"] == 8 and r["rasi"] == "Kumbha"
+
+
+def test_pdf_reports(chart):
+    from vedic_engine.mangal import detail_items, mangal_dosha, summary_text
+    from vedic_engine.pdf_report import build_pdf
+
+    md = mangal_dosha(chart)
+    periods = compute_vimshottari_periods(chart["grahas"]["Chandra (Moon)"]["lon"], chart["local_dt"])
+    args = ("Test Person", {"Name": "Test Person", "Lagna": chart["lagna"]["rasi"]}, chart,
+            summary_text(md, "en"), detail_items(md, "en"), periods)
+    one = build_pdf("summary", *args)
+    full = build_pdf("full", *args)
+    assert one[:5] == b"%PDF-" and full[:5] == b"%PDF-"
+    assert one.count(b"/Type /Page\n") + one.count(b"/Type /Page ") >= 1
+    assert len(full) > len(one)
