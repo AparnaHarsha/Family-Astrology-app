@@ -161,9 +161,74 @@ def _sorted_placements(placements: dict, lons: dict, division: int) -> dict:
     }
 
 
+
+
+def _df_table(pdf: FPDF, df) -> None:
+    """Any DataFrame as a table; very wide ones are split into column groups that repeat the first column."""
+    import pandas as pd
+
+    if not isinstance(df.index, pd.RangeIndex):
+        df = df.reset_index()
+    df = df.fillna("")
+    cols = [str(c) for c in df.columns]
+    data = [[clean(v) for v in row] for row in df.astype(str).values.tolist()]
+    usable = pdf.w - pdf.l_margin - pdf.r_margin
+    groups = [list(range(len(cols)))] if len(cols) <= 13 else [
+        [0] + list(range(i, min(i + 10, len(cols)))) for i in range(1, len(cols), 10)
+    ]
+    for g in groups:
+        sub_cols = [cols[i] for i in g]
+        size = 8 if len(g) <= 6 else 7 if len(g) <= 9 else 6 if len(g) <= 12 else 5.2
+        lens = [max([len(sub_cols[j])] + [len(r[i]) for r in data] + [3]) for j, i in enumerate(g)]
+        lens = [min(max(n, 4), 40) for n in lens]
+        widths = [usable * n / sum(lens) for n in lens]
+        _table(pdf, sub_cols, [[r[i] for i in g] for r in data], widths, size=size)
+        pdf.ln(2)
+
+
+def complete_sections(chart: dict, lat: float, lon: float, birth_date: datetime.date) -> list:
+    """(title, DataFrame) for every analysis tab that is a table, for the complete PDF."""
+    from . import ashtakavarga as av_mod, ghatak, jaimini, kp, shadbala
+    from .friendship import friendship_tables
+
+    grahas = chart["grahas"]
+    lagna_rasi = chart["lagna"]["rasi"]
+    sections = [
+        ("Bhava Madhya and Chalit table (Sripati)", chart["bhava_table"]),
+        ("Bhava Madhya aspects", chart["bhava_aspects"]),
+        ("Divisional charts (Vargas) - positions", chart["varga_table"]),
+    ]
+    av = av_mod.compute_ashtakavarga(grahas, lagna_rasi)
+    sections += [
+        (f"Sarvashtakavarga by house (total {sum(av['sav'])})", av_mod.sav_by_house_table(av)),
+        ("Bhinnashtakavarga - points of each planet in every sign", av_mod.bav_table(av)),
+    ]
+    sb = shadbala.compute_shadbala(chart, lat, lon)
+    sections += [
+        ("Shadbala - six-fold strength (virupas)", shadbala.summary_table(sb)),
+        ("Shadbala - Ishta and Kashta phala", shadbala.ishta_kashta_table(sb)),
+    ]
+    jk = jaimini.compute_karakamsha(grahas, chart["d1_placements"], chart["d9_placements"])
+    sections.append((f"Jaimini Chara Karakas (Atmakaraka {jk['atmakaraka']}, Karakamsha {jk['karakamsha_rasi']})",
+                     jaimini.karaka_table(grahas, jk["karakas"])))
+    ft = friendship_tables(grahas)
+    sections += [
+        ("Panchadha Maitri - five-fold friendship", ft["combined"]),
+        ("Naisargika - natural friendship", ft["natural"]),
+        ("Tatkalika - temporal friendship", ft["temporal"]),
+    ]
+    sections.append(("KP - sign, star and sub lords",
+                     kp.kp_table(chart["lagna"]["lon"], grahas, chart.get("outer_planets"))))
+    moon_rasi = grahas["Chandra (Moon)"]["rasi"]
+    sections += [
+        ("Ghatak - inauspicious points for the Moon sign", ghatak.ghatak_table(moon_rasi)),
+        ("Favourable points", ghatak.favourable_table(moon_rasi, lagna_rasi)),
+        ("Numerology", ghatak.numerology_table(birth_date)),
+    ]
+    return sections
 def build_pdf(kind: str, name: str, details: dict, chart: dict, mangal_summary: str, mangal_items: dict,
-              periods: list, today: datetime.date | None = None) -> bytes:
-    """kind: 'summary' (one page) or 'full'."""
+              periods: list, extras: list | None = None, today: datetime.date | None = None) -> bytes:
+    """kind: "summary" (one page), "full", or "complete" (full plus every table in `extras`)."""
     today = today or datetime.date.today()
     pdf = _Pdf(orientation="P", unit="mm", format="A4")
     pdf.set_auto_page_break(auto=False)
@@ -244,5 +309,10 @@ def build_pdf(kind: str, name: str, details: dict, chart: dict, mangal_summary: 
     else:
         pdf.set_font("Helvetica", "", 9)
         pdf.cell(0, 5, "None of the checked yogas are present in this chart.", new_x="LMARGIN", new_y="NEXT")
+
+    if kind == "complete":
+        for title, df in extras or []:
+            _heading(pdf, title)
+            _df_table(pdf, df)
 
     return bytes(pdf.output())

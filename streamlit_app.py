@@ -74,7 +74,7 @@ from vedic_engine.ashtakavarga import (
 from vedic_engine.jaimini import compute_karakamsha, karaka_table
 from vedic_engine.friendship import friendship_tables
 from vedic_engine.kp import kp_table
-from vedic_engine.pdf_report import age_text_en, build_pdf
+from vedic_engine.pdf_report import age_text_en, build_pdf, complete_sections
 from vedic_engine.mangal import detail_items as mangal_items, mangal_dosha, summary_text as mangal_summary
 from vedic_engine.shadbala import (
     SHORT as SB_SHORT,
@@ -844,14 +844,31 @@ if kundli:
             mangal_items(_pd_mangal, "en"), _pd_periods,
         )
         _pd_file = re.sub(r"[^A-Za-z0-9_-]+", "_", kundli["display_name"]).strip("_") or "kundli"
-        dl1, dl2, _dl_gap = st.columns([1, 1, 2])
+        _pd_key = repr(sorted((k, str(v)) for k, v in inputs.items())) + str(kundli["display_name"])
+        _pd_cache = st.session_state.get("pdf_cache")
+        if not _pd_cache or _pd_cache[0] != _pd_key:  # build once per kundli, not on every click
+            _pd_extras = complete_sections(
+                chart, float(inputs["lat"]), float(inputs["lon"]), datetime.date.fromisoformat(inputs["birth_date"])
+            )
+            _pd_cache = (_pd_key, {
+                "summary": build_pdf("summary", *_pd_args),
+                "full": build_pdf("full", *_pd_args),
+                "complete": build_pdf("complete", *_pd_args, _pd_extras),
+            })
+            st.session_state["pdf_cache"] = _pd_cache
+        _pd_pdfs = _pd_cache[1]
+        dl1, dl2, dl3 = st.columns(3)
         dl1.download_button(
-            "📄 PDF — one-page summary", data=build_pdf("summary", *_pd_args), file_name=f"{_pd_file}_summary.pdf",
+            "📄 PDF — one-page summary", data=_pd_pdfs["summary"], file_name=f"{_pd_file}_summary.pdf",
             mime="application/pdf", key="dl_pdf_one", use_container_width=True,
         )
         dl2.download_button(
-            "📘 PDF — full report", data=build_pdf("full", *_pd_args), file_name=f"{_pd_file}_kundli.pdf",
+            "📘 PDF — full report", data=_pd_pdfs["full"], file_name=f"{_pd_file}_kundli.pdf",
             mime="application/pdf", key="dl_pdf_full", use_container_width=True,
+        )
+        dl3.download_button(
+            "📚 PDF — complete report (all tabs)", data=_pd_pdfs["complete"], file_name=f"{_pd_file}_complete.pdf",
+            mime="application/pdf", key="dl_pdf_all", use_container_width=True,
         )
     except Exception as _pdf_err:  # the PDF is a convenience: never break the page
         st.caption(f"PDF could not be prepared ({type(_pdf_err).__name__}).")

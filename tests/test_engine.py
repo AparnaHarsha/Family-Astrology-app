@@ -474,3 +474,16 @@ def test_pdf_reports(chart):
     assert one[:5] == b"%PDF-" and full[:5] == b"%PDF-"
     assert one.count(b"/Type /Page\n") + one.count(b"/Type /Page ") >= 1
     assert len(full) > len(one)
+
+
+def test_complete_pdf(chart):
+    from vedic_engine.mangal import detail_items, mangal_dosha, summary_text
+    from vedic_engine.pdf_report import build_pdf, complete_sections
+
+    md = mangal_dosha(chart)
+    periods = compute_vimshottari_periods(chart["grahas"]["Chandra (Moon)"]["lon"], chart["local_dt"])
+    args = ("Test Person", {"Name": "Test Person"}, chart, summary_text(md, "en"), detail_items(md, "en"), periods)
+    extras = complete_sections(chart, 13.1, 77.6, datetime.date(1980, 1, 18))
+    assert len(extras) >= 12
+    full, complete = build_pdf("full", *args), build_pdf("complete", *args, extras)
+    assert complete[:5] == b"%PDF-" and len(complete) > 2 * len(full) // 2 and len(complete) > len(full)
