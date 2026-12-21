@@ -848,7 +848,8 @@ if kundli:
         _pd_cache = st.session_state.get("pdf_cache")
         if not _pd_cache or _pd_cache[0] != _pd_key:  # build once per kundli, not on every click
             _pd_extras = complete_sections(
-                chart, float(inputs["lat"]), float(inputs["lon"]), datetime.date.fromisoformat(inputs["birth_date"])
+                chart, float(inputs["lat"]), float(inputs["lon"]), datetime.date.fromisoformat(inputs["birth_date"]),
+                kundli["ayanamsa_mode"], kundli["node_mode"],
             )
             _pd_cache = (_pd_key, {
                 "summary": build_pdf("summary", *_pd_args),

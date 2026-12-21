@@ -6,6 +6,7 @@ English only, in the standard PDF fonts. Charts are drawn directly as South Indi
 from __future__ import annotations
 
 import datetime
+import re
 
 from fpdf import FPDF
 
@@ -15,13 +16,14 @@ INK = (59, 42, 26)
 ACCENT = (194, 65, 12)
 SOFT = (248, 233, 210)
 GRID = (150, 120, 90)
-_FIX = {"′": "'", "″": '"', "—": "-", "–": "-", "→": "->", "’": "'", "“": '"', "”": '"', "•": "-", "↑": "^", "↓": "v"}
+_FIX = {"★": "*", "☆": "-", "′": "'", "″": '"', "—": "-", "–": "-", "→": "->", "’": "'", "“": '"', "”": '"', "•": "-", "↑": "^", "↓": "v"}
 
 
 def clean(x) -> str:
     text = str(x)
     for a, b in _FIX.items():
         text = text.replace(a, b)
+    text = re.sub("[\u2190-\u2BFF\U0001F000-\U0001FFFF\uFE0F]", "", text)
     return text.encode("latin-1", "replace").decode("latin-1")
 
 
@@ -186,8 +188,12 @@ def _df_table(pdf: FPDF, df) -> None:
         pdf.ln(2)
 
 
-def complete_sections(chart: dict, lat: float, lon: float, birth_date: datetime.date) -> list:
+def complete_sections(chart: dict, lat: float, lon: float, birth_date: datetime.date,
+                      ayanamsa_mode: int | None = None, node_mode: int | None = None,
+                      today: datetime.date | None = None) -> list:
     """(title, DataFrame) for every analysis tab that is a table, for the complete PDF."""
+    import pandas as pd
+
     from . import ashtakavarga as av_mod, ghatak, jaimini, kp, shadbala
     from .friendship import friendship_tables
 
@@ -225,6 +231,27 @@ def complete_sections(chart: dict, lat: float, lon: float, birth_date: datetime.
         ("Favourable points", ghatak.favourable_table(moon_rasi, lagna_rasi)),
         ("Numerology", ghatak.numerology_table(birth_date)),
     ]
+    if ayanamsa_mode is not None and node_mode is not None:
+        from . import prediction, shani, transit
+
+        today = today or datetime.date.today()
+        pctx = prediction.build_context(chart, ayanamsa_mode, node_mode)
+        months = [prediction.month_name(m) for m in range(1, 13)]
+        y_res = prediction.predict_year(pctx, today.year)
+        sections.append((f"Predictions - month by month, {today.year}",
+                         pd.DataFrame(prediction.summary_rows(y_res["months"], months, "en", 3))))
+        f_res = prediction.predict_years(pctx, today.year, today.month)
+        labels = [prediction.period_label(r) for r in f_res["years"]]
+        sections.append(("Predictions - year by year (next five years)",
+                         pd.DataFrame(prediction.summary_rows(f_res["years"], labels, "en", 2))))
+        sh = shani.shani_periods(chart, ayanamsa_mode)
+        for kind, _ in shani.KINDS:
+            rows = shani.period_rows(kind, sh[kind], today)
+            if rows:
+                sections.append((f"Shani periods - {kind}", pd.DataFrame(rows)))
+        when = datetime.datetime.now(datetime.timezone.utc)
+        tr = transit.calculate_transits(when, lagna_rasi, moon_rasi, ayanamsa_mode, node_mode)
+        sections.append((f"Transit (Gochar) positions today - Saturn: {tr['saturn_status']}", tr["table"]))
     return sections
 def build_pdf(kind: str, name: str, details: dict, chart: dict, mangal_summary: str, mangal_items: dict,
               periods: list, extras: list | None = None, today: datetime.date | None = None) -> bytes:

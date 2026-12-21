@@ -487,3 +487,13 @@ def test_complete_pdf(chart):
     assert len(extras) >= 12
     full, complete = build_pdf("full", *args), build_pdf("complete", *args, extras)
     assert complete[:5] == b"%PDF-" and len(complete) > 2 * len(full) // 2 and len(complete) > len(full)
+
+
+def test_complete_pdf_has_predictions(chart):
+    from vedic_engine.pdf_report import clean, complete_sections
+
+    titles = [t for t, _ in complete_sections(chart, LAT, LON, datetime.date(1980, 1, 18),
+                                             swe.SIDM_LAHIRI, swe.MEAN_NODE, datetime.date(2026, 12, 21))]
+    assert any("month by month" in t for t in titles) and any("Shani" in t for t in titles)
+    assert any("Transit" in t for t in titles)
+    assert clean("★★☆ 🌟Sun — 5°") == "**- Sun - 5°"
