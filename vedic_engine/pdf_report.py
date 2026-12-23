@@ -14,6 +14,7 @@ from fpdf import FPDF
 
 from .constants import GRAHA_SHORT, RASIS, SOUTH_INDIAN_GRID
 from .i18n import graha_label, rasi_label, t
+from .i18n_render import month_label
 from .pdf_kannada import to_kannada
 
 INK = (59, 42, 26)
@@ -271,7 +272,8 @@ def _df_table(pdf: _Pdf, df) -> None:
         sub_cols = [cols[i] for i in g]
         size = 8 if len(g) <= 6 else 7 if len(g) <= 9 else 6 if len(g) <= 12 else 5.2
         lens = [max([len(sub_cols[j])] + [len(r[i]) for r in data] + [3]) for j, i in enumerate(g)]
-        lens = [min(max(n, 4), 40) for n in lens]
+        floor = 9 if pdf.lang == "kn" and len(g) <= 9 else 4  # room for one-word Kannada headers
+        lens = [4 if n <= 3 else min(max(n, floor), 40) for n in lens]
         widths = [usable * n / sum(lens) for n in lens]
         _table(pdf, sub_cols, [[r[i] for i in g] for r in data], widths, size=size)
         pdf.ln(2)
@@ -321,8 +323,10 @@ def complete_sections(chart: dict, lat: float, lon: float, birth_date: datetime.
     sections.append(("KP - sign, star and sub lords",
                      kp.kp_table(chart["lagna"]["lon"], grahas, chart.get("outer_planets"))))
     moon_rasi = grahas["Chandra (Moon)"]["rasi"]
+    ghatak_df = ghatak.ghatak_table(moon_rasi)
+    ghatak_df.loc[0, "Value"] = month_label(ghatak_df.loc[0, "Value"], lang)  # "Magha" is also a nakshatra
     sections += [
-        ("Ghatak - inauspicious points for the Moon sign", ghatak.ghatak_table(moon_rasi)),
+        ("Ghatak - inauspicious points for the Moon sign", ghatak_df),
         ("Favourable points", ghatak.favourable_table(moon_rasi, lagna_rasi)),
         ("Numerology", ghatak.numerology_table(birth_date)),
     ]

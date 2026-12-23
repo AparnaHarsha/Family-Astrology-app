@@ -505,9 +505,9 @@ def _kannada_pdf_inputs(chart):
 
     md = mangal_dosha(chart)
     periods = compute_vimshottari_periods(chart["grahas"]["Chandra (Moon)"]["lon"], chart["local_dt"])
-    details = {"Name": Raw("Harsha Moon"), "Place": Raw("Bangalore"), "Lagna": f"{chart['lagna']['rasi']} 05°10'00\"",
+    details = {"Name": Raw("Test Moon"), "Place": Raw("Bangalore"), "Lagna": f"{chart['lagna']['rasi']} 05°10'00\"",
                "Mangal Dosha": summary_text(md, "kn")}
-    args = ("Harsha Moon", details, chart, summary_text(md, "kn"), detail_items(md, "kn"), periods)
+    args = ("Test Moon", details, chart, summary_text(md, "kn"), detail_items(md, "kn"), periods)
     extras = complete_sections(chart, LAT, LON, datetime.date(1980, 1, 18), swe.SIDM_LAHIRI, swe.MEAN_NODE,
                                datetime.date(2026, 12, 21), lang="kn")
     return args, extras
@@ -553,7 +553,7 @@ def test_kannada_pdf_has_no_english_or_missing_letters(chart, monkeypatch):
     allowed = {"UTC", "AM", "PM", "D", "N", "S", "E", "W", "AK", "AmK", "BK", "MK", "PK", "GK", "DK", "PiK", "KP"}
     aspects = {"CN", "OP", "TR", "SQ", "SX", "SS", "NN", "QI", "SSQ", "QC", "BQ"}
     left = {w for p in printed for w in re.findall(r"[A-Za-z]+", p)} - allowed - aspects
-    assert not left, sorted(left)
+    assert not left, " ".join(sorted(left))
 
 
 def test_kannada_yoga_sentences():
@@ -586,3 +586,22 @@ def test_kannada_letters_join():
     text = "D-9 ನಕ್ಷತ್ರ"
     glyphs, _ = pdf.current_font.perform_harfbuzz_shaping(text, 10, pdf.text_shaping)
     assert len(glyphs) < len(text) and all(g.codepoint != 0 for g in glyphs)
+
+
+def test_kannada_ghatak_for_every_moon_sign():
+    from vedic_engine.constants import RASIS
+    from vedic_engine.ghatak import favourable_table
+    from vedic_engine.i18n_render import month_label
+    from vedic_engine.pdf_kannada import to_kannada
+
+    left = set()
+    for rasi in RASIS:
+        values = list(ghatak_table(rasi)["Value"])
+        values[0] = month_label(values[0], "kn")
+        fav = favourable_table(rasi, rasi)
+        for v in values + [x for row in fav.astype(str).values.tolist() for x in row]:
+            out = to_kannada(v)
+            if any("a" <= c.lower() <= "z" for c in out):
+                left.add(out)
+    assert month_label("Magha", "kn") == "ಮಾಘ"
+    assert not left, " | ".join(sorted(left))

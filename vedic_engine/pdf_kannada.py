@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 
 from .constants import RASI_ENGLISH
+from .i18n import _GRAHA_KEYS, graha_label
 from .i18n_render import _PLANETS, L
 
 # Whole strings
@@ -113,6 +114,7 @@ _PATTERNS = [(re.compile(p), r) for p, r in [
 # "Surya", "Guru" … without the English name in brackets
 _SHORT = {en.split(" (")[0]: kn for en, kn, *_ in _PLANETS if " (" in en}
 _SHORT_RE = re.compile(r"\b(" + "|".join(_SHORT) + r")\b")
+_CODE_RE = re.compile(r"\b(" + "|".join(k for k in _GRAHA_KEYS if k != "Lag") + r")\b")  # Su, Mo, Ma …
 
 
 def to_kannada(text: str) -> str:
@@ -125,4 +127,5 @@ def to_kannada(text: str) -> str:
     if m:
         return "ಇಂದಿನ ಗೋಚಾರ - ಶನಿ: " + _EXACT.get(m[1], m[1])
     text = L(text, "kn")
-    return _SHORT_RE.sub(lambda k: _SHORT[k[1]], text)
+    text = _SHORT_RE.sub(lambda k: _SHORT[k[1]], text)
+    return _CODE_RE.sub(lambda k: graha_label(k[1], "kn"), text)
