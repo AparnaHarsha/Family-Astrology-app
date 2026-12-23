@@ -330,6 +330,7 @@ def start_new_kundli() -> None:
         ss.pop(k, None)
     ss.f_name = ss.f_pincode = ""
     ss.f_gender = None
+    ss.pin_msg = ("success", "new_ready", {})
 
 
 def unlock_saved() -> None:
@@ -399,12 +400,16 @@ with _style_col:
         format_func=lambda s: tr_text(f"style_{s}", LANG),
         key="chart_style",
     )
-if st.session_state.get("kundli"):
-    with _lang_spacer:
+with _lang_spacer:
+    if st.session_state.get("kundli"):
         with st.popover(tr_text("new_btn", LANG), use_container_width=True):
             st.caption(tr_text("new_note", LANG))
             st.button(tr_text("new_go", LANG), on_click=start_new_kundli, type="primary", key="new_kundli",
                       use_container_width=True)
+    else:
+        # Always at the top; with no kundli open there is nothing to save, so one tap clears the boxes
+        st.button(tr_text("new_btn", LANG), on_click=start_new_kundli, key="new_kundli_empty",
+                  use_container_width=True)
 
 
 def T(key: str) -> str:

@@ -116,6 +116,13 @@ def test_app_generates_and_renders_all_tabs():
     assert at.text_input(key="f_name").value == "" and at.selectbox(key="f_gender").value is None
     assert at.number_input(key="birth_year").value != 1980
     assert not any(b.key == "new_kundli" for b in at.button)
+    # The button stays at the top with no kundli open, and clears whatever was typed
+    at.text_input(key="f_name").set_value("Another Person")
+    at.number_input(key="birth_year").set_value(1975)
+    at = at.button(key="new_kundli_empty").click().run()
+    assert not at.exception, at.exception
+    assert at.text_input(key="f_name").value == "" and at.number_input(key="birth_year").value != 1975
+    assert any("Ready for a new kundli" in s.value for s in at.success)
     assert any(t.key == "unlock_pin" for t in at.text_input)
     at.number_input(key="birth_year").set_value(1990)
     at.selectbox(key="birth_month").set_value(5)
