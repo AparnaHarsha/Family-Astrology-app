@@ -618,3 +618,35 @@ def test_jyotirlinga_for_every_sign():
     assert temple_for("Makara", "kn")[0] == "ಭೀಮಾಶಂಕರ"
     assert suggestions("Mesha", "Mesha") == [("jl_both", "Mesha")]
     assert [s for _, s in suggestions("Makara", "Karka")] == ["Makara", "Karka"]
+
+
+@pytest.mark.parametrize("lang", ["en", "kn"])
+def test_pdf_summary_with_jyotirlinga_fits_one_page(chart, monkeypatch, lang):
+    from vedic_engine import pdf_report
+    from vedic_engine.mangal import detail_items, mangal_dosha, summary_text
+
+    ends, printed = [], []
+    original_output, original_txt = pdf_report._Pdf.output, pdf_report._Pdf.txt
+
+    def output(self, *a, **k):
+        ends.append(self.get_y())
+        return original_output(self, *a, **k)
+
+    def txt(self, x):
+        printed.append(original_txt(self, x))
+        return printed[-1]
+
+    monkeypatch.setattr(pdf_report._Pdf, "output", output)
+    monkeypatch.setattr(pdf_report._Pdf, "txt", txt)
+    md = mangal_dosha(chart)
+    periods = compute_vimshottari_periods(chart["grahas"]["Chandra (Moon)"]["lon"], chart["local_dt"])
+    details = {k: "Some value" for k in (
+        "Gender", "Date of Birth", "Time of Birth", "Age", "Latitude", "Longitude", "Time Zone", "Lagna",
+        "Rashi (Moon Sign)", "Sun Sign (sidereal)", "Janma Nakshatra")}
+    details = {"Name": pdf_report.Raw("A Fairly Long Test Person Name"), **details,
+               "Place": pdf_report.Raw("Bagepalli, Bagepalli taluk, Chikkaballapura, Karnataka, India"),
+               "Mangal Dosha": summary_text(md, lang)}
+    pdf_report.build_pdf("summary", "Test", details, chart, summary_text(md, lang), detail_items(md, lang), periods,
+                         lang=lang)
+    assert ends[0] <= 286, ends  # the footer starts at 287 mm
+    assert any(("Bhimashankar" if lang == "en" else "ಭೀಮಾಶಂಕರ") in p for p in printed)

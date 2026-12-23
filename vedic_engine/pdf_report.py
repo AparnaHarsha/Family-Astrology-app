@@ -15,6 +15,7 @@ from fpdf import FPDF
 from .constants import GRAHA_SHORT, RASIS, SOUTH_INDIAN_GRID
 from .i18n import graha_label, rasi_label, t
 from .i18n_render import month_label
+from .jyotirlinga import suggestions, temple_for
 from .pdf_kannada import to_kannada
 
 INK = (59, 42, 26)
