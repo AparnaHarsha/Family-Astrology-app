@@ -696,6 +696,8 @@ def test_remedies(chart):
     # Guru Mahadasha with Rahu Antardasha at the end of 2026; Rahu Mahadasha in 2000; Ketu Antardasha never shows as Rahu
     assert later["Rahu (North Node)"] == ["Antardasha"] and "Ketu (South Node)" not in later
     assert "Mahadasha" in dict(find_doshas(chart, swe.SIDM_LAHIRI, datetime.date(2000, 1, 1)))["Rahu (North Node)"]
+    guru, kuja = remedy_rows([("Guru (Jupiter)", ["Debilitated"]), ("Mangala (Mars)", ["md_title"])])
+    assert "Raghavendra" in guru[2] and "Guruvayur" in guru[3] and "Shirdi" in guru[4] and "Durga" in kuja[2]
     ketu = remedy_rows([("Ketu (South Node)", ["Mahadasha"])])[0]
     assert ketu[0].startswith("Ketu") and "Patala Ganapati" in ketu[3] and "Chintaman" in ketu[4]
     rows = remedy_rows([("Shani (Saturn)", ["sh_sadesati"]), ("Mangala (Mars)", ["md_title", "Debilitated"])])
