@@ -396,6 +396,11 @@ def build_pdf(kind: str, name: str, details: dict, chart: dict, mangal_summary: 
     _heading(pdf, "Janma Panchang (at birth)")
     _key_values(pdf, {k: v for k, v in chart["panchang"].items()})
 
+    _heading(pdf, t("jl_title", pdf.lang))
+    temples = suggestions(chart["grahas"]["Chandra (Moon)"]["rasi"], lagna["rasi"])
+    _key_values(pdf, {t(key, pdf.lang): Raw(" - ".join(temple_for(rasi, pdf.lang))) for key, rasi in temples})
+    _paragraph(pdf, t("jl_note", pdf.lang), "I", 7)
+
     if kind == "summary":
         now_md = next((p for p in periods if p["start"].replace(tzinfo=None) <= datetime.datetime.now() < p["end"].replace(tzinfo=None)), None)
         if now_md:
