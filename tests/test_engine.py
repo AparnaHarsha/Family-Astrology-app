@@ -387,13 +387,20 @@ def test_browser_store_locks_with_pin():
         KEEP_DAYS, lock, make_payload, new_key, read_payload, stored_state, unlock, valid_pin,
     )
 
-    inputs = {"name": "A", "birth_date": "1980-01-18", "birth_time": "18:40:00", "lat": 13.1, "lon": 77.2}
+    inputs = {"name": "Private Test Name", "birth_date": "1980-01-18", "birth_time": "18:40:00", "lat": 13.1, "lon": 77.2}
     day = datetime.date(2026, 12, 8)
     plain = make_payload(inputs, "English", "south", day)
     key, salt = new_key("4321")
     blob = lock(plain, key, salt, day)
     # The kept text does not show the birth details
-    assert "1980" not in blob and "18:40" not in blob and "A\"" not in blob
+    import base64
+    import json
+
+    # (long pieces only: a short one can turn up in random text by chance)
+    raw = b"".join(base64.b64decode(json.loads(blob)[k]) for k in ("salt", "nonce", "ct"))
+    for secret in ("Private Test Name", "1980-01-18", "18:40:00", "birth_date"):
+        assert secret not in blob and secret.encode() not in raw, secret
+    assert set(json.loads(blob)) == {"v", "saved_on", "salt", "nonce", "ct"}
     assert stored_state(blob, day) == "locked"
     assert stored_state(blob, day + datetime.timedelta(days=KEEP_DAYS + 1)) == "remove"
     assert stored_state(plain, day) == "remove"  # an old copy without a PIN is removed
