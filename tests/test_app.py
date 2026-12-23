@@ -105,3 +105,23 @@ def test_app_generates_and_renders_all_tabs():
             assert at.session_state["pdf_cache"][0].endswith("kn")
             assert b"NotoSansKannada" in at.session_state["pdf_cache"][1]["complete"]
     assert not any("PDF could not be prepared" in c.value for c in at.caption)
+
+    # Start a new kundli: the old one closes, the boxes are empty again, the PIN-kept copy can still be unlocked
+    at.selectbox(key="ui_language").set_value("English")
+    at.text_input(key="f_name").set_value("Someone Private")
+    at = at.run()
+    at = at.button(key="new_kundli").click().run()
+    assert not at.exception, at.exception
+    assert "kundli" not in at.session_state and "store_key" not in at.session_state and "pdf_cache" not in at.session_state
+    assert at.text_input(key="f_name").value == "" and at.selectbox(key="f_gender").value is None
+    assert at.number_input(key="birth_year").value != 1980
+    assert not any(b.key == "new_kundli" for b in at.button)
+    assert any(t.key == "unlock_pin" for t in at.text_input)
+    at.number_input(key="birth_year").set_value(1990)
+    at.selectbox(key="birth_month").set_value(5)
+    at.number_input(key="birth_day").set_value(5)
+    at.time_input[0].set_value(datetime.time(6, 30))
+    at = _generate(at)
+    assert not at.exception, at.exception
+    assert at.session_state["kundli"]["inputs"]["birth_date"] == "1990-05-05"
+    assert "store_key" not in at.session_state  # the new person's details are not kept unless asked

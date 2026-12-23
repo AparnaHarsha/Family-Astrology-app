@@ -317,6 +317,21 @@ def forget_saved() -> None:
         ss.pop(k, None)
 
 
+def start_new_kundli() -> None:
+    """Close the kundli on screen and empty the birth-details boxes for the next person."""
+    ss = st.session_state
+    if ss.get("store_key") and ss.get("store_blob"):
+        # The copy kept on this device stays as it is; its PIN opens it again
+        ss.stored_at_open = ss.store_blob
+    for k in ("kundli", "restored_on", "store_key", "store_plain", "store_blob", "pdf_cache", "coords_msg", "coords_error",
+              "birth_year", "birth_month", "birth_day", "f_time", "f_seconds", "f_city", "f_lat", "f_lon",
+              "coords_city", "coords_lat", "coords_lon", "f_manual_coords", "f_manual_tz", "f_utc_offset", "f_dst",
+              "kundli_upload"):
+        ss.pop(k, None)
+    ss.f_name = ss.f_pincode = ""
+    ss.f_gender = None
+
+
 def unlock_saved() -> None:
     """Open the kept kundli with the PIN. Too many wrong tries remove it."""
     ss = st.session_state
@@ -368,7 +383,7 @@ def keep_saved() -> None:
 
 st.markdown(APP_CSS, unsafe_allow_html=True)
 
-_lang_spacer, _style_col, _lang_col = st.columns([2, 1, 1])
+_lang_spacer, _style_col, _lang_col = st.columns([2, 1, 1], vertical_alignment="bottom")
 with _lang_col:
     _lang_name = st.selectbox(
         "🌐 Language / ಭಾಷೆ / భాష / மொழி / भाषा",
@@ -384,6 +399,12 @@ with _style_col:
         format_func=lambda s: tr_text(f"style_{s}", LANG),
         key="chart_style",
     )
+if st.session_state.get("kundli"):
+    with _lang_spacer:
+        with st.popover(tr_text("new_btn", LANG), use_container_width=True):
+            st.caption(tr_text("new_note", LANG))
+            st.button(tr_text("new_go", LANG), on_click=start_new_kundli, type="primary", key="new_kundli",
+                      use_container_width=True)
 
 
 def T(key: str) -> str:
