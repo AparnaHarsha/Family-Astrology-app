@@ -106,6 +106,13 @@ def test_app_generates_and_renders_all_tabs():
             assert b"NotoSansKannada" in at.session_state["pdf_cache"][1]["complete"]
     assert not any("PDF could not be prepared" in c.value for c in at.caption)
 
+    # Every downloaded PDF can be opened again, without the postal code
+    from vedic_engine.kundli_file import read_kundli_file
+
+    for pdf in at.session_state["pdf_cache"][1].values():
+        saved = read_kundli_file(pdf)["inputs"]
+        assert saved["birth_date"] == "1980-01-18" and saved["birth_time"] == "18:40:00" and "pincode" not in saved
+
     # Start a new kundli: the old one closes, the boxes are empty again, the PIN-kept copy can still be unlocked
     at.selectbox(key="ui_language").set_value("English")
     at.text_input(key="f_name").set_value("Someone Private")

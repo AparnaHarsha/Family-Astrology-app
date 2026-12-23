@@ -75,6 +75,7 @@ from vedic_engine.jaimini import compute_karakamsha, karaka_table
 from vedic_engine.friendship import friendship_tables
 from vedic_engine.jyotirlinga import cards_html as jyotirlinga_html
 from vedic_engine.kp import kp_table
+from vedic_engine.kundli_file import FILE_APP, add_to_pdf, file_name, read_kundli_file
 from vedic_engine.pdf_report import Raw, age_text_en, build_pdf, complete_sections
 from vedic_engine.mangal import detail_items as mangal_items, mangal_dosha, summary_text as mangal_summary
 from vedic_engine.shadbala import (
@@ -190,7 +191,6 @@ DEFAULT_CITY = "Bangalore Rural, Karnataka, India"
 DEFAULT_LAT = "13N06"
 DEFAULT_LON = "77E13"
 
-KUNDLI_FILE_APP = "family-vedic-astrology"
 KUNDLI_FILE_VERSION = 1
 
 
@@ -245,7 +245,7 @@ def kundli_file_bytes(kundli: dict) -> bytes:
     snapshot = {"Lagna (Ascendant)": f"{chart['lagna']['rasi']} {format_dms(chart['lagna']['deg'])}"}
     snapshot.update({k: f"{g['rasi']} {format_dms(g['deg'])}" for k, g in chart["grahas"].items()})
     payload = {
-        "app": KUNDLI_FILE_APP,
+        "app": FILE_APP,
         "version": KUNDLI_FILE_VERSION,
         "saved_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "inputs": kundli["inputs"],
@@ -470,16 +470,18 @@ if (not has_kundli and not st.session_state.get("store_key")
 o1, o2, _o3 = st.columns([1, 1, 2])
 with o1:
     with st.popover(T("open_saved"), use_container_width=True):
-        uploaded = st.file_uploader(T("choose_file"), type=["json"], key="kundli_upload")
+        uploaded = st.file_uploader(T("choose_file"), type=["pdf", "json"], key="kundli_upload")
+        st.caption(T("find_file"))
         _loaded = False
         if uploaded is not None and st.button(T("load_btn"), type="primary"):
             try:
-                data = json.loads(uploaded.getvalue().decode("utf-8"))
-                if not isinstance(data, dict) or data.get("app") != KUNDLI_FILE_APP:
-                    raise ValueError("this is not a kundli file from this app")
-                st.session_state.kundli = build_kundli(dict(data["inputs"]))
-                fill_form(data["inputs"])
-                _loaded = True
+                data = read_kundli_file(uploaded.getvalue())
+                if data:
+                    st.session_state.kundli = build_kundli(dict(data["inputs"]))
+                    fill_form(data["inputs"])
+                    _loaded = True
+                else:
+                    st.error(T("not_ours"))
             except Exception as exc:
                 st.error(f"Could not load this file: {exc}")
         if _loaded:
@@ -488,11 +490,10 @@ with o1:
 with o2:
     if has_kundli:
         _k = st.session_state.kundli
-        _safe_name = re.sub(r"[^A-Za-z0-9]+", "_", _k["display_name"]).strip("_") or "kundli"
         st.download_button(
             T("save_short"),
             data=kundli_file_bytes(_k),
-            file_name=f"kundli_{_safe_name}_{_k['inputs']['birth_date']}.json",
+            file_name=file_name(_k["display_name"], "Saved", "json"),
             mime="application/json",
             help=T("save_help"),
             use_container_width=True,
@@ -872,7 +873,6 @@ if kundli:
             kundli["display_name"], _pd_details, chart, mangal_summary(_pd_mangal, _pd_lang),
             mangal_items(_pd_mangal, _pd_lang), _pd_periods,
         )
-        _pd_file = re.sub(r"[^A-Za-z0-9_-]+", "_", kundli["display_name"]).strip("_") or "kundli"
         _pd_key = repr(sorted((k, str(v)) for k, v in inputs.items())) + str(kundli["display_name"]) + _pd_lang
         _pd_cache = st.session_state.get("pdf_cache")
         if not _pd_cache or _pd_cache[0] != _pd_key:  # build once per kundli, not on every click
@@ -886,21 +886,24 @@ if kundli:
                 "full": build_pdf("full", *_pd_args, lang=_pd_lang, remedies=_pd_remedies),
                 "complete": build_pdf("complete", *_pd_args, _pd_extras, lang=_pd_lang, remedies=_pd_remedies),
             })
+            # Each PDF also carries the birth details, so "Open a saved kundli" can read it
+            _pd_cache = (_pd_key, {k: add_to_pdf(v, inputs) for k, v in _pd_cache[1].items()})
             st.session_state["pdf_cache"] = _pd_cache
         _pd_pdfs = _pd_cache[1]
         dl1, dl2, dl3 = st.columns(3)
         dl1.download_button(
-            tr_text("pdf_one", LANG), data=_pd_pdfs["summary"], file_name=f"{_pd_file}_summary.pdf",
+            tr_text("pdf_one", LANG), data=_pd_pdfs["summary"], file_name=file_name(kundli["display_name"], "Summary", "pdf"),
             mime="application/pdf", key="dl_pdf_one", use_container_width=True,
         )
         dl2.download_button(
-            tr_text("pdf_full", LANG), data=_pd_pdfs["full"], file_name=f"{_pd_file}_kundli.pdf",
+            tr_text("pdf_full", LANG), data=_pd_pdfs["full"], file_name=file_name(kundli["display_name"], "Full", "pdf"),
             mime="application/pdf", key="dl_pdf_full", use_container_width=True,
         )
         dl3.download_button(
-            tr_text("pdf_all", LANG), data=_pd_pdfs["complete"], file_name=f"{_pd_file}_complete.pdf",
+            tr_text("pdf_all", LANG), data=_pd_pdfs["complete"], file_name=file_name(kundli["display_name"], "Complete", "pdf"),
             mime="application/pdf", key="dl_pdf_all", use_container_width=True,
         )
+        st.caption(T("pdf_reopen"))
     except Exception as _pdf_err:  # the PDF is a convenience: never break the page
         st.caption(f"PDF could not be prepared ({type(_pdf_err).__name__}).")
 

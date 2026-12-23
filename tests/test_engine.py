@@ -703,3 +703,37 @@ def test_remedies(chart):
     rows = remedy_rows([("Shani (Saturn)", ["sh_sadesati"]), ("Mangala (Mars)", ["md_title", "Debilitated"])])
     assert rows[0][0] == "Sade Sati" and "Hanuman Chalisa" in rows[0][2] and "Debilitated" in rows[1][0]
     assert "✅" in remedies_html([]) and "Thirunallar" in remedies_html([("Shani (Saturn)", ["sh_sadesati"])])
+
+
+def test_kundli_file_names_are_easy_to_find():
+    from vedic_engine.kundli_file import file_name
+
+    assert file_name("Asha Rao", "Full", "pdf") == "Kundli_Asha_Rao_Full.pdf"
+    assert file_name("ಕೃಷ್ಣ", "Summary", "pdf") == "Kundli_ಕೃಷ್ಣ_Summary.pdf"
+    assert file_name("../a:b", "Saved", "json") == "Kundli_a_b_Saved.json"
+    assert file_name("", "Full", "pdf") == "Kundli_Full.pdf"
+
+
+def test_pdf_can_be_opened_again():
+    import io
+    import json
+
+    from fpdf import FPDF
+    from pypdf import PdfReader
+
+    from vedic_engine.kundli_file import FILE_APP, add_to_pdf, read_kundli_file
+
+    pdf = FPDF()
+    pdf.add_page()
+    plain = bytes(pdf.output())
+    inputs = {"name": "ಕೃಷ್ಣ", "birth_date": "1980-01-18", "pincode": "560001", "lat": 13.1,
+              "address": "Bengaluru, Karnataka, 560001, India", "city_query": "Bengaluru" + " x" * 400}
+    out = add_to_pdf(plain, inputs)
+    assert len(PdfReader(io.BytesIO(out), strict=True).pages) == 1  # still a proper PDF
+    assert b"%%EOF" in out[-20:] and b"startxref" in out[-60:]
+    saved = read_kundli_file(out)["inputs"]
+    assert saved["name"] == "ಕೃಷ್ಣ" and saved["lat"] == 13.1
+    assert "560001" not in json.dumps(saved)
+    assert read_kundli_file(json.dumps({"app": FILE_APP, "inputs": inputs}).encode())["inputs"] == inputs
+    for bad in (plain, b"", b"hello", b"[]", b'{"app": "other", "inputs": {}}', b"%PDF-1.4 %FVA-KUNDLI:"):
+        assert read_kundli_file(bad) is None
