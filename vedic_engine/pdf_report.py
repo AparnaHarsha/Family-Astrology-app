@@ -1,30 +1,44 @@
 """PDF kundli: a one-page summary or the full report, built in memory (nothing is stored).
 
-English only, in the standard PDF fonts. Charts are drawn directly as South Indian grids.
+English uses the standard PDF fonts; Kannada uses the bundled Noto Sans Kannada font with text shaping,
+so that joined letters come out right. Charts are drawn directly as South Indian grids.
 """
 
 from __future__ import annotations
 
 import datetime
 import re
+from pathlib import Path
 
 from fpdf import FPDF
 
 from .constants import GRAHA_SHORT, RASIS, SOUTH_INDIAN_GRID
+from .i18n import graha_label, rasi_label, t
+from .pdf_kannada import to_kannada
 
 INK = (59, 42, 26)
 ACCENT = (194, 65, 12)
 SOFT = (248, 233, 210)
 GRID = (150, 120, 90)
-_FIX = {"★": "*", "☆": "-", "′": "'", "″": '"', "—": "-", "–": "-", "→": "->", "’": "'", "“": '"', "”": '"', "•": "-", "↑": "^", "↓": "v"}
+PDF_LANGS = ("en", "kn")
+FONT_DIR = Path(__file__).parent / "fonts"
+_FIX = {"★": "*", "☆": "-", "′": "'", "″": '"', "—": "-", "–": "-", "→": "->", "’": "'", "“": '"', "”": '"', "•": "-", "↑": "^", "↓": "v", "›": ">"}
 
 
-def clean(x) -> str:
+class Raw(str):
+    """Text that must be printed as typed (a person's name, a place), never translated."""
+
+
+def _tidy(x) -> str:
+    """Replace symbols the fonts do not have, and drop emoji."""
     text = str(x)
     for a, b in _FIX.items():
         text = text.replace(a, b)
-    text = re.sub("[\u2190-\u2BFF\U0001F000-\U0001FFFF\uFE0F]", "", text)
-    return text.encode("latin-1", "replace").decode("latin-1")
+    return re.sub("[\u2190-\u2BFF\U0001F000-\U0001FFFF\uFE0F]", "", text)
+
+
+def clean(x) -> str:
+    return _tidy(x).encode("latin-1", "replace").decode("latin-1")
 
 
 def age_text_en(born: datetime.date, today: datetime.date) -> str:
@@ -40,81 +54,161 @@ def age_text_en(born: datetime.date, today: datetime.date) -> str:
 
 
 class _Pdf(FPDF):
+    def __init__(self, lang: str = "en"):
+        super().__init__(orientation="P", unit="mm", format="A4")
+        self.lang = lang if lang in PDF_LANGS else "en"
+        self.family = "Helvetica"
+        self.leading = 0.47  # line height in mm per point of font size
+        self._chars = None
+        if self.lang == "kn":
+            self.family = "NotoKannada"
+            self.leading = 0.54  # room for the letters written below the line
+            self.add_font(self.family, "", str(FONT_DIR / "NotoSansKannada-Regular.ttf"))
+            self.add_font(self.family, "B", str(FONT_DIR / "NotoSansKannada-Bold.ttf"))
+            # The script is fixed: a cell that starts with a Latin letter must still join its Kannada letters
+            self.set_text_shaping(True, script="knda", language="kan")
+            self.set_font(self.family, "", 8)
+            self._chars = set(self.current_font.cmap)
+
+    def font(self, style: str, size: float) -> None:
+        if self.lang != "en":
+            style = style.replace("I", "")  # the Kannada font has no italic
+        self.set_font(self.family, style, size)
+
+    def txt(self, x) -> str:
+        """Text ready to print: translated to the PDF's language, with only characters its font has."""
+        if self.lang == "en":
+            return clean(x)
+        text = _tidy(x if isinstance(x, Raw) else to_kannada(str(x)))
+        return "".join(c if ord(c) in self._chars else "?" for c in text).strip()
+
+    def date(self, d) -> str:
+        if self.lang == "en":
+            return f"{d:%d %b %Y}"
+        from .prediction import month_name
+
+        return f"{d.day:02d} {month_name(d.month, self.lang)} {d.year}"
+
     def footer(self):
         self.set_y(-10)
-        self.set_font("Helvetica", "I", 7)
+        self.font("I", 7)
         self.set_text_color(*GRID)
-        self.cell(0, 5, "Family Vedic Astrology - Lahiri sidereal, Parashari method", align="C")
+        self.cell(0, 5, self.txt("Family Vedic Astrology - Lahiri sidereal, Parashari method"), align="C")
 
 
-def _fit(pdf: FPDF, text: str, width: float) -> str:
-    text = clean(text)
-    while text and pdf.get_string_width(text) > width - 1.6:
-        text = text[:-1]
-    return text
+def _wrap(pdf: _Pdf, text: str, width: float) -> list:
+    """Split printable text into lines that fit the width (a single long word stays whole)."""
+    avail = width - 1.8
+    if pdf.get_string_width(text) <= avail:
+        return [text]
+    lines, line = [], ""
+    for word in text.split():
+        trial = f"{line} {word}" if line else word
+        if line and pdf.get_string_width(trial) > avail:
+            lines.append(line)
+            line = word
+        else:
+            line = trial
+    return lines + [line] if line else lines or [""]
 
 
-def _heading(pdf: FPDF, text: str) -> None:
-    if pdf.get_y() > 262:
+def _line(pdf: _Pdf, x: float, y: float, w: float, h: float, text: str, align: str = "L") -> None:
+    """One line of printable text; a word wider than the space is made smaller, never cut."""
+    size = pdf.font_size_pt
+    width = pdf.get_string_width(text)
+    if width > w - 1.8:
+        pdf.set_font_size(max(3.5, size * (w - 2) / width))
+    pdf.set_xy(x, y)
+    pdf.cell(w, h, text, align=align)
+    pdf.set_font_size(size)
+
+
+def _row(pdf: _Pdf, x: float, y: float, cells: list, widths: list, fills: list, styles: list, size: float,
+         pad: float = 1.4) -> float:
+    """Draw one row whose cells wrap; returns its height."""
+    step = size * pdf.leading
+    height = step * max(len(c) for c in cells) + pad
+    for lines, w, fill, style in zip(cells, widths, fills, styles):
+        if fill:
+            pdf.set_fill_color(*fill)
+            pdf.rect(x, y, w, height, style="F")
+        pdf.font(style, size)
+        for i, text in enumerate(lines):
+            _line(pdf, x, y + pad / 2 + i * step, w, step, text)
+        x += w
+    return height
+
+
+def _heading(pdf: _Pdf, text: str) -> None:
+    if pdf.get_y() > 258:
         pdf.add_page()
     pdf.ln(2)
-    pdf.set_font("Helvetica", "B", 11)
+    pdf.font("B", 11)
     pdf.set_text_color(*ACCENT)
-    pdf.cell(0, 6, clean(text), new_x="LMARGIN", new_y="NEXT")
+    _line(pdf, pdf.l_margin, pdf.get_y(), pdf.w - pdf.l_margin - pdf.r_margin, 6, pdf.txt(text))
+    pdf.ln(6)
     pdf.set_draw_color(*ACCENT)
     pdf.line(pdf.l_margin, pdf.get_y(), pdf.w - pdf.r_margin, pdf.get_y())
     pdf.ln(1.5)
     pdf.set_text_color(*INK)
 
 
-def _key_values(pdf: FPDF, items: dict, cols: int = 2, size: float = 8.5) -> None:
+def _paragraph(pdf: _Pdf, text: str, style: str = "", size: float = 9) -> None:
+    pdf.font(style, size)
+    width = pdf.w - pdf.l_margin - pdf.r_margin
+    lines = _wrap(pdf, pdf.txt(text), width)
+    y = pdf.get_y()
+    y += _row(pdf, pdf.l_margin, y, [lines], [width], [None], [style], size)
+    pdf.set_xy(pdf.l_margin, y)
+
+
+def _key_values(pdf: _Pdf, items: dict, cols: int = 2, size: float = 8.5) -> None:
     rows = list(items.items())
     per = (len(rows) + cols - 1) // cols
     col_w = (pdf.w - pdf.l_margin - pdf.r_margin) / cols
-    key_w = col_w * 0.38
-    top = pdf.get_y()
-    bottom = top
+    widths = [col_w * 0.38, col_w * 0.62 - 2]
+    top = bottom = pdf.get_y()
     for c in range(cols):
-        pdf.set_xy(pdf.l_margin + c * col_w, top)
+        y = top
         for k, v in rows[c * per:(c + 1) * per]:
-            x = pdf.get_x()
-            pdf.set_font("Helvetica", "B", size)
-            pdf.set_fill_color(*SOFT)
-            pdf.cell(key_w, 5.2, _fit(pdf, k, key_w), fill=True)
-            pdf.set_font("Helvetica", "", size)
-            pdf.cell(col_w - key_w - 2, 5.2, _fit(pdf, v, col_w - key_w - 2))
-            pdf.set_xy(x, pdf.get_y() + 5.6)
-        bottom = max(bottom, pdf.get_y())
+            pdf.font("B", size)
+            key = _wrap(pdf, pdf.txt(k), widths[0])
+            pdf.font("", size)
+            value = _wrap(pdf, pdf.txt(v), widths[1])
+            y += _row(pdf, pdf.l_margin + c * col_w, y, [key, value], widths, [SOFT, None], ["B", ""], size) + 0.4
+        bottom = max(bottom, y)
     pdf.set_xy(pdf.l_margin, bottom + 1)
 
 
-def _table(pdf: FPDF, header: list, rows: list, widths: list, size: float = 8) -> None:
+def _table(pdf: _Pdf, header: list, rows: list, widths: list, size: float = 8) -> None:
+    n = len(widths)
+
     def head():
-        pdf.set_font("Helvetica", "B", size)
-        pdf.set_fill_color(*ACCENT)
+        y = pdf.get_y()
+        pdf.font("B", size)
+        cells = [_wrap(pdf, pdf.txt(h), w) for h, w in zip(header, widths)]
         pdf.set_text_color(255, 255, 255)
-        for h, w in zip(header, widths):
-            pdf.cell(w, 5.5, _fit(pdf, h, w), fill=True)
-        pdf.ln(5.5)
+        y += _row(pdf, pdf.l_margin, y, cells, widths, [ACCENT] * n, ["B"] * n, size)
         pdf.set_text_color(*INK)
+        pdf.set_xy(pdf.l_margin, y)
 
     head()
     for i, row in enumerate(rows):
-        if pdf.get_y() > 275:
+        pdf.font("", size)
+        cells = [_wrap(pdf, pdf.txt(v), w) for v, w in zip(row, widths)]
+        if pdf.get_y() + size * pdf.leading * max(len(c) for c in cells) + 1.4 > 283:
             pdf.add_page()
             head()
-        pdf.set_font("Helvetica", "", size)
-        pdf.set_fill_color(*(SOFT if i % 2 == 0 else (255, 255, 255)))
-        for v, w in zip(row, widths):
-            pdf.cell(w, 5.2, _fit(pdf, v, w), fill=True)
-        pdf.ln(5.2)
+        y = pdf.get_y()
+        fill = SOFT if i % 2 == 0 else (255, 255, 255)
+        y += _row(pdf, pdf.l_margin, y, cells, widths, [fill] * n, [""] * n, size)
+        pdf.set_xy(pdf.l_margin, y)
 
 
-def _south_chart(pdf: FPDF, x: float, y: float, size: float, title: str, lagna_rasi: str, placements: dict) -> None:
-    pdf.set_xy(x, y)
-    pdf.set_font("Helvetica", "B", 9.5)
+def _south_chart(pdf: _Pdf, x: float, y: float, size: float, title: str, lagna_rasi: str, placements: dict) -> None:
+    pdf.font("B", 9.5)
     pdf.set_text_color(*ACCENT)
-    pdf.cell(size, 5, clean(title), align="C")
+    _line(pdf, x, y, size, 5, pdf.txt(title), align="C")
     y += 6
     cell = size / 4
     pdf.set_draw_color(*GRID)
@@ -132,25 +226,22 @@ def _south_chart(pdf: FPDF, x: float, y: float, size: float, title: str, lagna_r
                 pdf.line(cx, cy, cx, cy + 5)
             else:
                 pdf.rect(cx, cy, cell, cell)
-            pdf.set_font("Helvetica", "", 5.5)
+            pdf.font("", 5.5)
             pdf.set_text_color(*GRID)
-            pdf.set_xy(cx + 0.8, cy + 0.5)
-            pdf.cell(cell - 1.6, 2.6, sign[:3])
+            _line(pdf, cx + 0.3, cy + 0.5, cell - 1, 2.6, sign[:3] if pdf.lang == "en" else rasi_label(sign, RASIS, pdf.lang))
             names = []
             if sign == lagna_rasi:
-                names.append("Asc")
+                names.append("Asc" if pdf.lang == "en" else graha_label("Lag", pdf.lang))
             for label, retro in placements.get(sign, []):
                 if label.startswith("Lagna"):
                     continue
-                names.append(GRAHA_SHORT.get(label, label[:2]) + ("(R)" if retro else ""))
+                short = graha_label(GRAHA_SHORT.get(label, label[:2]), pdf.lang)
+                names.append(short + (("(R)" if pdf.lang == "en" else "(ವ)") if retro else ""))
             lines = [" ".join(names[i:i + 2]) for i in range(0, len(names), 2)]
-            pdf.set_font("Helvetica", "B", 7.5)
+            pdf.font("B", 7.5)
             pdf.set_text_color(*INK)
-            top = cy + 3.6
-            for ln in lines[:5]:
-                pdf.set_xy(cx, top)
-                pdf.cell(cell, 3.6, ln, align="C")
-                top += 3.8
+            for i, ln in enumerate(lines[:5]):
+                _line(pdf, cx, cy + 3.6 + i * 3.8, cell, 3.6, ln, align="C")
     pdf.set_text_color(*INK)
     pdf.set_xy(pdf.l_margin, y + size + 1)
 
@@ -163,17 +254,15 @@ def _sorted_placements(placements: dict, lons: dict, division: int) -> dict:
     }
 
 
-
-
-def _df_table(pdf: FPDF, df) -> None:
+def _df_table(pdf: _Pdf, df) -> None:
     """Any DataFrame as a table; very wide ones are split into column groups that repeat the first column."""
     import pandas as pd
 
     if not isinstance(df.index, pd.RangeIndex):
         df = df.reset_index()
     df = df.fillna("")
-    cols = [str(c) for c in df.columns]
-    data = [[clean(v) for v in row] for row in df.astype(str).values.tolist()]
+    cols = [pdf.txt(c) for c in df.columns]
+    data = [[pdf.txt(v) for v in row] for row in df.astype(str).values.tolist()]
     usable = pdf.w - pdf.l_margin - pdf.r_margin
     groups = [list(range(len(cols)))] if len(cols) <= 13 else [
         [0] + list(range(i, min(i + 10, len(cols)))) for i in range(1, len(cols), 10)
@@ -188,9 +277,15 @@ def _df_table(pdf: FPDF, df) -> None:
         pdf.ln(2)
 
 
+def shani_title(kind: str, lang: str) -> str:
+    if lang == "en":
+        return f"Shani periods - {kind}"
+    return f"{t('sh_tab', lang)} - {t('sh_' + kind, lang)}"
+
+
 def complete_sections(chart: dict, lat: float, lon: float, birth_date: datetime.date,
                       ayanamsa_mode: int | None = None, node_mode: int | None = None,
-                      today: datetime.date | None = None) -> list:
+                      today: datetime.date | None = None, lang: str = "en") -> list:
     """(title, DataFrame) for every analysis tab that is a table, for the complete PDF."""
     import pandas as pd
 
@@ -236,39 +331,46 @@ def complete_sections(chart: dict, lat: float, lon: float, birth_date: datetime.
 
         today = today or datetime.date.today()
         pctx = prediction.build_context(chart, ayanamsa_mode, node_mode)
-        months = [prediction.month_name(m) for m in range(1, 13)]
+        months = [prediction.month_name(m, lang) for m in range(1, 13)]
         y_res = prediction.predict_year(pctx, today.year)
         sections.append((f"Predictions - month by month, {today.year}",
-                         pd.DataFrame(prediction.summary_rows(y_res["months"], months, "en", 3))))
+                         pd.DataFrame(prediction.summary_rows(y_res["months"], months, lang, 3))))
         f_res = prediction.predict_years(pctx, today.year, today.month)
-        labels = [prediction.period_label(r) for r in f_res["years"]]
+        labels = [prediction.period_label(r, lang) for r in f_res["years"]]
         sections.append(("Predictions - year by year (next five years)",
-                         pd.DataFrame(prediction.summary_rows(f_res["years"], labels, "en", 2))))
+                         pd.DataFrame(prediction.summary_rows(f_res["years"], labels, lang, 2))))
         sh = shani.shani_periods(chart, ayanamsa_mode)
         for kind, _ in shani.KINDS:
-            rows = shani.period_rows(kind, sh[kind], today)
+            rows = shani.period_rows(kind, sh[kind], today, lang)
             if rows:
-                sections.append((f"Shani periods - {kind}", pd.DataFrame(rows)))
+                sections.append((shani_title(kind, lang), pd.DataFrame(rows)))
         when = datetime.datetime.now(datetime.timezone.utc)
         tr = transit.calculate_transits(when, lagna_rasi, moon_rasi, ayanamsa_mode, node_mode)
         sections.append((f"Transit (Gochar) positions today - Saturn: {tr['saturn_status']}", tr["table"]))
     return sections
+
+
 def build_pdf(kind: str, name: str, details: dict, chart: dict, mangal_summary: str, mangal_items: dict,
-              periods: list, extras: list | None = None, today: datetime.date | None = None) -> bytes:
-    """kind: "summary" (one page), "full", or "complete" (full plus every table in `extras`)."""
+              periods: list, extras: list | None = None, today: datetime.date | None = None,
+              lang: str = "en") -> bytes:
+    """kind: "summary" (one page), "full", or "complete" (full plus every table in `extras`). lang: "en" or "kn"."""
     today = today or datetime.date.today()
-    pdf = _Pdf(orientation="P", unit="mm", format="A4")
+    pdf = _Pdf(lang)
     pdf.set_auto_page_break(auto=False)
     pdf.set_margins(12, 12, 12)
     pdf.add_page()
 
     pdf.set_fill_color(*ACCENT)
     pdf.set_text_color(255, 255, 255)
-    pdf.set_font("Helvetica", "B", 15)
-    pdf.cell(0, 10, clean("Vedic Kundli - " + name), fill=True, align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.font("B", 15)
+    y = pdf.get_y()
+    width = pdf.w - pdf.l_margin - pdf.r_margin
+    pdf.rect(pdf.l_margin, y, width, 10, style="F")
+    _line(pdf, pdf.l_margin, y, width, 10, pdf.txt("Vedic Kundli") + " - " + pdf.txt(Raw(name)), align="C")
+    pdf.ln(10)
     pdf.set_text_color(*INK)
-    pdf.set_font("Helvetica", "I", 8)
-    pdf.cell(0, 5, f"Generated on {today.strftime('%d %b %Y')}", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.font("I", 8)
+    pdf.cell(0, 5, f"{pdf.txt('Generated on')} {pdf.date(today)}", align="C", new_x="LMARGIN", new_y="NEXT")
 
     _heading(pdf, "Birth Details")
     _key_values(pdf, details)
@@ -293,9 +395,7 @@ def build_pdf(kind: str, name: str, details: dict, chart: dict, mangal_summary: 
         now_md = next((p for p in periods if p["start"].replace(tzinfo=None) <= datetime.datetime.now() < p["end"].replace(tzinfo=None)), None)
         if now_md:
             _heading(pdf, "Current Mahadasha")
-            pdf.set_font("Helvetica", "", 9)
-            pdf.cell(0, 5, clean(f"{now_md['lord']}: {now_md['start']:%d %b %Y} to {now_md['end']:%d %b %Y}"),
-                     new_x="LMARGIN", new_y="NEXT")
+            _paragraph(pdf, f"{now_md['lord']}: {pdf.date(now_md['start'])} - {pdf.date(now_md['end'])}")
         return bytes(pdf.output())
 
     # ---- full report ----
@@ -314,18 +414,17 @@ def build_pdf(kind: str, name: str, details: dict, chart: dict, mangal_summary: 
     _table(pdf, ["Lagna", "Sign", "Degree", "House"],
            [[r["Lagna"], r["Sign"], r["Degree"], str(r["House from Lagna"])] for _, r in sl.iterrows()],
            [40, 40, 40, 30])
-    pdf.set_font("Helvetica", "I", 7.5)
+    pdf.ln(1)
     for _, r in sl.iterrows():
-        pdf.cell(0, 4.5, _fit(pdf, f"{r['Lagna']}: {r['How']}", 186), new_x="LMARGIN", new_y="NEXT")
+        _paragraph(pdf, f"{pdf.txt(r['Lagna'])}: {pdf.txt(r['How'])}", "I", 7.5)
 
     _heading(pdf, "Mangal (Kuja) Dosha")
-    pdf.set_font("Helvetica", "B", 9)
-    pdf.cell(0, 5, _fit(pdf, mangal_summary, 186), new_x="LMARGIN", new_y="NEXT")
+    _paragraph(pdf, mangal_summary, "B", 9)
     _key_values(pdf, mangal_items, cols=1)
 
     _heading(pdf, "Vimshottari Mahadasha")
     _table(pdf, ["Mahadasha", "From", "To", "Years"],
-           [[p["lord"], f"{p['start']:%d %b %Y}", f"{p['end']:%d %b %Y}", f"{p['years']:.2f}"] for p in periods[:10]],
+           [[p["lord"], pdf.date(p["start"]), pdf.date(p["end"]), f"{p['years']:.2f}"] for p in periods[:10]],
            [50, 40, 40, 30])
 
     _heading(pdf, "Yogas")
@@ -334,8 +433,7 @@ def build_pdf(kind: str, name: str, details: dict, chart: dict, mangal_summary: 
         _table(pdf, ["Yoga", "Planets", "Details"],
                [[y.get("Yoga", ""), y.get("Planets", ""), y.get("Details", "")] for y in yogas], [45, 45, 96], size=7.5)
     else:
-        pdf.set_font("Helvetica", "", 9)
-        pdf.cell(0, 5, "None of the checked yogas are present in this chart.", new_x="LMARGIN", new_y="NEXT")
+        _paragraph(pdf, "None of the checked yogas are present in this chart.")
 
     if kind == "complete":
         for title, df in extras or []:

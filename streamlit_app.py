@@ -74,7 +74,7 @@ from vedic_engine.ashtakavarga import (
 from vedic_engine.jaimini import compute_karakamsha, karaka_table
 from vedic_engine.friendship import friendship_tables
 from vedic_engine.kp import kp_table
-from vedic_engine.pdf_report import age_text_en, build_pdf, complete_sections
+from vedic_engine.pdf_report import Raw, age_text_en, build_pdf, complete_sections
 from vedic_engine.mangal import detail_items as mangal_items, mangal_dosha, summary_text as mangal_summary
 from vedic_engine.shadbala import (
     SHORT as SB_SHORT,
@@ -820,16 +820,17 @@ if kundli:
     components.html(SWIPE_JS, height=0)
 
     try:
+        _pd_lang = "kn" if LANG == "kn" else "en"  # the PDF exists in Kannada and English
         _pd_birth = chart["local_dt"]
         _pd_periods = compute_vimshottari_periods(moon["lon"], _pd_birth)
         _pd_mangal = mangal_dosha(chart)
         _pd_details = {
-            "Name": kundli["display_name"],
-            "Gender": (inputs.get("gender") or "-").capitalize(),
+            "Name": Raw(kundli["display_name"]),
+            "Gender": tr_text("g_" + inputs["gender"], _pd_lang) if inputs.get("gender") else "-",
             "Date of Birth": inputs["birth_date"],
             "Time of Birth": inputs["birth_time"],
-            "Age": age_text_en(datetime.date.fromisoformat(inputs["birth_date"]), datetime.date.today()),
-            "Place": clean_address(inputs.get("address") or inputs.get("city_query") or "") or "-",
+            "Age": (age_text_en if _pd_lang == "en" else age_text)(datetime.date.fromisoformat(inputs["birth_date"]), datetime.date.today()),
+            "Place": Raw(clean_address(inputs.get("address") or inputs.get("city_query") or "") or "-"),
             "Latitude": format_coordinate(float(inputs["lat"]), True),
             "Longitude": format_coordinate(float(inputs["lon"]), False),
             "Time Zone": chart["utc_offset_str"],
@@ -837,38 +838,38 @@ if kundli:
             "Rashi (Moon Sign)": moon["rasi"],
             "Sun Sign (sidereal)": sun["rasi"],
             "Janma Nakshatra": f"{moon['nakshatra']} Pada {moon['pada']}",
-            "Mangal Dosha": mangal_summary(_pd_mangal, "en"),
+            "Mangal Dosha": mangal_summary(_pd_mangal, _pd_lang),
         }
         _pd_args = (
-            kundli["display_name"], _pd_details, chart, mangal_summary(_pd_mangal, "en"),
-            mangal_items(_pd_mangal, "en"), _pd_periods,
+            kundli["display_name"], _pd_details, chart, mangal_summary(_pd_mangal, _pd_lang),
+            mangal_items(_pd_mangal, _pd_lang), _pd_periods,
         )
         _pd_file = re.sub(r"[^A-Za-z0-9_-]+", "_", kundli["display_name"]).strip("_") or "kundli"
-        _pd_key = repr(sorted((k, str(v)) for k, v in inputs.items())) + str(kundli["display_name"])
+        _pd_key = repr(sorted((k, str(v)) for k, v in inputs.items())) + str(kundli["display_name"]) + _pd_lang
         _pd_cache = st.session_state.get("pdf_cache")
         if not _pd_cache or _pd_cache[0] != _pd_key:  # build once per kundli, not on every click
             _pd_extras = complete_sections(
                 chart, float(inputs["lat"]), float(inputs["lon"]), datetime.date.fromisoformat(inputs["birth_date"]),
-                kundli["ayanamsa_mode"], kundli["node_mode"],
+                kundli["ayanamsa_mode"], kundli["node_mode"], lang=_pd_lang,
             )
             _pd_cache = (_pd_key, {
-                "summary": build_pdf("summary", *_pd_args),
-                "full": build_pdf("full", *_pd_args),
-                "complete": build_pdf("complete", *_pd_args, _pd_extras),
+                "summary": build_pdf("summary", *_pd_args, lang=_pd_lang),
+                "full": build_pdf("full", *_pd_args, lang=_pd_lang),
+                "complete": build_pdf("complete", *_pd_args, _pd_extras, lang=_pd_lang),
             })
             st.session_state["pdf_cache"] = _pd_cache
         _pd_pdfs = _pd_cache[1]
         dl1, dl2, dl3 = st.columns(3)
         dl1.download_button(
-            "📄 PDF — one-page summary", data=_pd_pdfs["summary"], file_name=f"{_pd_file}_summary.pdf",
+            tr_text("pdf_one", LANG), data=_pd_pdfs["summary"], file_name=f"{_pd_file}_summary.pdf",
             mime="application/pdf", key="dl_pdf_one", use_container_width=True,
         )
         dl2.download_button(
-            "📘 PDF — full report", data=_pd_pdfs["full"], file_name=f"{_pd_file}_kundli.pdf",
+            tr_text("pdf_full", LANG), data=_pd_pdfs["full"], file_name=f"{_pd_file}_kundli.pdf",
             mime="application/pdf", key="dl_pdf_full", use_container_width=True,
         )
         dl3.download_button(
-            "📚 PDF — complete report (all tabs)", data=_pd_pdfs["complete"], file_name=f"{_pd_file}_complete.pdf",
+            tr_text("pdf_all", LANG), data=_pd_pdfs["complete"], file_name=f"{_pd_file}_complete.pdf",
             mime="application/pdf", key="dl_pdf_all", use_container_width=True,
         )
     except Exception as _pdf_err:  # the PDF is a convenience: never break the page

@@ -92,3 +92,6 @@ def test_app_generates_and_renders_all_tabs():
             for word in ("ಗ್ರಹ ಸ್ಥಿತಿ", "ಸರ್ವಾಷ್ಟಕವರ್ಗ", "ಜನ್ಮ ವಿವರಗಳು", "ಷಡ್ಬಲ", "ಉತ್ತರ", "ಪೂರ್ವ", "ಆರೋಗ್ಯ"):
                 assert word in page, word
             assert "Sarvashtakavarga" not in page
+            assert at.session_state["pdf_cache"][0].endswith("kn")
+            assert b"NotoSansKannada" in at.session_state["pdf_cache"][1]["complete"]
+    assert not any("PDF could not be prepared" in c.value for c in at.caption)

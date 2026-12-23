@@ -497,3 +497,92 @@ def test_complete_pdf_has_predictions(chart):
     assert any("month by month" in t for t in titles) and any("Shani" in t for t in titles)
     assert any("Transit" in t for t in titles)
     assert clean("★★☆ 🌟Sun — 5°") == "**- Sun - 5°"
+
+
+def _kannada_pdf_inputs(chart):
+    from vedic_engine.mangal import detail_items, mangal_dosha, summary_text
+    from vedic_engine.pdf_report import Raw, complete_sections
+
+    md = mangal_dosha(chart)
+    periods = compute_vimshottari_periods(chart["grahas"]["Chandra (Moon)"]["lon"], chart["local_dt"])
+    details = {"Name": Raw("Harsha Moon"), "Place": Raw("Bangalore"), "Lagna": f"{chart['lagna']['rasi']} 05°10'00\"",
+               "Mangal Dosha": summary_text(md, "kn")}
+    args = ("Harsha Moon", details, chart, summary_text(md, "kn"), detail_items(md, "kn"), periods)
+    extras = complete_sections(chart, LAT, LON, datetime.date(1980, 1, 18), swe.SIDM_LAHIRI, swe.MEAN_NODE,
+                               datetime.date(2026, 12, 21), lang="kn")
+    return args, extras
+
+
+def _pages(pdf_bytes):
+    import re
+
+    return int(re.search(rb"/Type /Pages[^>]*?/Count (\d+)|/Count (\d+)", pdf_bytes).group(0).split()[-1])
+
+
+def test_kannada_pdf_builds(chart):
+    from vedic_engine.pdf_report import build_pdf
+
+    args, extras = _kannada_pdf_inputs(chart)
+    one = build_pdf("summary", *args, lang="kn")
+    full = build_pdf("full", *args, lang="kn")
+    complete = build_pdf("complete", *args, extras, lang="kn")
+    for data in (one, full, complete):
+        assert data[:5] == b"%PDF-" and b"NotoSansKannada" in data and b"Helvetica" not in data
+    assert _pages(one) == 1
+    assert 2 <= _pages(full) < _pages(complete) <= 40
+
+
+def test_kannada_pdf_has_no_english_or_missing_letters(chart, monkeypatch):
+    import re
+
+    from vedic_engine import pdf_report
+
+    printed = []
+    original = pdf_report._Pdf.txt
+
+    def spy(self, x):
+        out = original(self, x)
+        if not isinstance(x, pdf_report.Raw):
+            printed.append(out)
+        return out
+
+    monkeypatch.setattr(pdf_report._Pdf, "txt", spy)
+    args, extras = _kannada_pdf_inputs(chart)
+    pdf_report.build_pdf("complete", *args, extras, lang="kn")
+    assert not [p for p in printed if "?" in p][:5]
+    allowed = {"UTC", "AM", "PM", "D", "N", "S", "E", "W", "AK", "AmK", "BK", "MK", "PK", "GK", "DK", "PiK", "KP"}
+    aspects = {"CN", "OP", "TR", "SQ", "SX", "SS", "NN", "QI", "SSQ", "QC", "BQ"}
+    left = {w for p in printed for w in re.findall(r"[A-Za-z]+", p)} - allowed - aspects
+    assert not left, sorted(left)
+
+
+def test_kannada_yoga_sentences():
+    from vedic_engine.pdf_kannada import to_kannada
+
+    for text in (
+        "Mars is own sign in Mesha, house 10 (a kendra).",
+        "Jupiter is in house 4 from the Moon. (Jupiter is combust and debilitated, so the yoga is weakened)",
+        "Sun and Mercury together in Makara, house 7.",
+        "Mars rules houses 10 (kendra) and 5 (trikona); placed in house 2. (Mars is debilitated, so the yoga is weakened)",
+        "Lord of 1, 4 (Moon) and lord of 5 (Mars) are in sign exchange.",
+        "Lord of house 6 (Jupiter) is placed in house 8.",
+        "Debilitated Mars: Moon (lord of Karka) is in a kendra from Lagna or Moon; Saturn (lord of its exaltation sign) "
+        "is in a kendra from Lagna or Moon; Jupiter (exalted in Karka) is in a kendra from Lagna or Moon.",
+        "Ruchaka Yoga (Pancha Mahapurusha)", "Bhadra Yoga (Pancha Mahapurusha)", "Hamsa Yoga (Pancha Mahapurusha)",
+        "Malavya Yoga (Pancha Mahapurusha)", "Shasha Yoga (Pancha Mahapurusha)", "Gaja Kesari Yoga",
+        "Budha-Aditya Yoga", "Chandra-Mangala Yoga", "Yogakaraka Planet", "Dharma-Karmadhipati Raja Yoga",
+        "Kendra-Trikona Raja Yoga", "Harsha Viparita Raja Yoga", "Sarala Viparita Raja Yoga",
+        "Vimala Viparita Raja Yoga", "Neecha Bhanga Raja Yoga",
+    ):
+        out = to_kannada(text)
+        assert not any("a" <= c.lower() <= "z" for c in out), (text, out)
+
+
+def test_kannada_letters_join():
+    """ಕ್ಷ, ತ್ರ and similar must be drawn as joined letters, also in a cell that begins with Latin text."""
+    from vedic_engine.pdf_report import _Pdf
+
+    pdf = _Pdf("kn")
+    text = "D-9 ನಕ್ಷತ್ರ"
+    glyphs, _ = pdf.current_font.perform_harfbuzz_shaping(text, 10, pdf.text_shaping)
+    assert len(glyphs) < len(text) and all(g.codepoint != 0 for g in glyphs)
