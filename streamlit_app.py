@@ -73,6 +73,7 @@ from vedic_engine.ashtakavarga import (
 )
 from vedic_engine.jaimini import compute_karakamsha, karaka_table
 from vedic_engine.friendship import friendship_tables
+from vedic_engine.jyotirlinga import cards_html as jyotirlinga_html
 from vedic_engine.kp import kp_table
 from vedic_engine.pdf_report import Raw, age_text_en, build_pdf, complete_sections
 from vedic_engine.mangal import detail_items as mangal_items, mangal_dosha, summary_text as mangal_summary
@@ -952,6 +953,9 @@ if kundli:
             show_html(key_value_table(_ov_items, "gold"))
             show_html(section_header_html("🌗 Janma Panchang", "peach", "At the moment of birth"))
             show_html(key_value_table(chart["panchang"], "peach"))
+        show_html(section_header_html("🛕 " + T("jl_title"), "peach"))
+        show_html(jyotirlinga_html(moon["rasi"], lagna["rasi"], LANG))
+        st.caption(T("jl_note"))
         cap(T("ov_hint"))
 
     with tab_charts:

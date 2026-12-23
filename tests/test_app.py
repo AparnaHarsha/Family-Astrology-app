@@ -41,6 +41,10 @@ def test_app_generates_and_renders_all_tabs():
     # Degrees of the Lagna and all grahas: one horizontal strip
     strip = next(m.value for m in at.markdown if "fva-degree-strip" in m.value)
     assert strip.count("<div title=") == 13 and "auto-fit" in strip and "Karka" in strip
+    # Jyotirlinga: Moon in Makara, Lagna Karka
+    temple = next(m.value for m in at.markdown if "fva-jyotirlinga" in m.value)
+    assert temple.index("Bhimashankar") < temple.index("Omkareshwar")
+    assert any("matter of faith" in c.value for c in at.caption)
     # Predictions tab: monthly, yearly and 5-year cards
     page = " ".join(m.value for m in at.markdown)
     assert "Career &amp; work" in page or "Career & work" in page

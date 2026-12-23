@@ -605,3 +605,16 @@ def test_kannada_ghatak_for_every_moon_sign():
                 left.add(out)
     assert month_label("Magha", "kn") == "ಮಾಘ"
     assert not left, " | ".join(sorted(left))
+
+
+def test_jyotirlinga_for_every_sign():
+    from vedic_engine.constants import RASIS
+    from vedic_engine.jyotirlinga import TEMPLES, suggestions, temple_for
+
+    assert len(TEMPLES) == 12 and all(len(names) == len(places) == 5 for names, places in TEMPLES)
+    assert [temple_for(r)[0] for r in RASIS] == [
+        "Rameshwaram", "Somnath", "Nageshwar", "Omkareshwar", "Vaidyanath", "Mallikarjuna",
+        "Mahakaleshwar", "Grishneshwar", "Kashi Vishwanath", "Bhimashankar", "Kedarnath", "Trimbakeshwar"]
+    assert temple_for("Makara", "kn")[0] == "ಭೀಮಾಶಂಕರ"
+    assert suggestions("Mesha", "Mesha") == [("jl_both", "Mesha")]
+    assert [s for _, s in suggestions("Makara", "Karka")] == ["Makara", "Karka"]
