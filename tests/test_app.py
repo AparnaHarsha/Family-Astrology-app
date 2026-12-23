@@ -38,6 +38,9 @@ def test_app_generates_and_renders_all_tabs():
     assert "Uttara Ashadha" not in d1
     # Navamsha also carries the Om, in its own lotus theme
     assert any("ॐ" in m.value and "#f8dcea" in m.value for m in at.markdown)
+    # Degrees of the Lagna and all grahas: one horizontal strip
+    strip = next(m.value for m in at.markdown if "fva-degree-strip" in m.value)
+    assert strip.count("<div title=") == 13 and "auto-fit" in strip and "Karka" in strip
     # Predictions tab: monthly, yearly and 5-year cards
     page = " ".join(m.value for m in at.markdown)
     assert "Career &amp; work" in page or "Career & work" in page

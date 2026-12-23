@@ -57,7 +57,7 @@ def build_status_legend_html() -> str:
 
 
 def build_degree_grid_html(lagna: dict, grahas: dict, outer_planets: dict, graha_flags: dict) -> str:
-    """3-column degree grid: short name + degree within sign + sign, with status symbols."""
+    """Horizontal strip, one small box per graha: short name, degree within sign, sign. Wraps on phones."""
     bodies = [("Lagna (Ascendant)", "La", lagna["rasi"], lagna["deg"], False,
                ["V"] if lagna.get("d9_rasi") == lagna["rasi"] else [])]
     for label, g in grahas.items():
@@ -72,19 +72,18 @@ def build_degree_grid_html(lagna: dict, grahas: dict, outer_planets: dict, graha
         marks = ("*" if retro else "") + "".join(FLAG_SYMBOLS[f] for f in flags if f in FLAG_SYMBOLS)
         mark_html = f'<sup style="color:#b25b00;font-weight:700;">{marks}</sup>' if marks else ""
         cells.append(
-            f'<div title="{label}" style="padding:6px 8px;border-radius:6px;background:#fffdf9;'
+            f'<div title="{label} - {rasi} ({RASI_ENGLISH[rasi]})" style="padding:4px 2px;border-radius:6px;background:#fffdf9;text-align:center;line-height:1.3;'
             f'border:1px solid #efe4d4;">'
-            f'<span style="color:{color};font-weight:700;display:inline-block;min-width:30px;">'
-            f'{short}{mark_html}</span>'
-            f'<span style="color:{color};font-weight:600;font-variant-numeric:tabular-nums;">'
-            f'{_dms_whole(deg)}</span>'
-            f'<div style="font-size:11px;color:#8a7660;margin-left:30px;">'
-            f'{rasi} ({RASI_ENGLISH[rasi]})</div>'
+            f'<div style="color:{color};font-weight:700;">'
+            f'{short}{mark_html}</div>'
+            f'<div style="color:{color};font-weight:600;font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums;">'
+            f'{_dms_whole(deg)}</div>'
+            f'<div style="font-size:11px;color:#8a7660;">{_L(rasi)}</div>'
             f'</div>'
         )
     return (
-        '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;'
-        f'font-family:sans-serif;font-size:15px;max-width:520px;margin:4px auto 10px;">{"".join(cells)}</div>'
+        '<div class="fva-degree-strip" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:4px;'
+        f'font-family:sans-serif;font-size:14px;margin:4px 0 10px;">{"".join(cells)}</div>'
     )
 
 

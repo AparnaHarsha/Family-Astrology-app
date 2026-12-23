@@ -958,11 +958,11 @@ if kundli:
         c1, c2 = st.columns(2)
         with c1:
             render_chart(lagna["rasi"], chart["d1_placements"], T("c_d1"), chart["d1_degrees"], flags, "cream", om=True)
-            show_html(build_status_legend_html())
-            show_html(build_degree_grid_html(lagna, chart["grahas"], chart["outer_planets"], flags))
         with c2:
             render_chart(lagna["d9_rasi"], chart["d9_placements"], T("c_d9"), flags=flags, theme="navamsha", om=True,
                          division=9)
+        show_html(build_status_legend_html())
+        show_html(build_degree_grid_html(lagna, chart["grahas"], chart["outer_planets"], flags))
 
         show_html(section_header_html("🪐 Planet Status", "peach"))
         show_html(status_cards_html(chart["status_lists"]))
