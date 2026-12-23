@@ -17,6 +17,7 @@ from .i18n import graha_label, rasi_label, t
 from .i18n_render import month_label
 from .jyotirlinga import suggestions, temple_for
 from .pdf_kannada import to_kannada
+from .remedies import headers as remedy_headers, ishta_devata
 
 INK = (59, 42, 26)
 ACCENT = (194, 65, 12)
@@ -159,6 +160,8 @@ def _paragraph(pdf: _Pdf, text: str, style: str = "", size: float = 9) -> None:
     pdf.font(style, size)
     width = pdf.w - pdf.l_margin - pdf.r_margin
     lines = _wrap(pdf, pdf.txt(text), width)
+    if pdf.get_y() + size * pdf.leading * len(lines) + 1.4 > 286:
+        pdf.add_page()
     y = pdf.get_y()
     y += _row(pdf, pdf.l_margin, y, [lines], [width], [None], [style], size)
     pdf.set_xy(pdf.l_margin, y)
@@ -357,8 +360,9 @@ def complete_sections(chart: dict, lat: float, lon: float, birth_date: datetime.
 
 def build_pdf(kind: str, name: str, details: dict, chart: dict, mangal_summary: str, mangal_items: dict,
               periods: list, extras: list | None = None, today: datetime.date | None = None,
-              lang: str = "en") -> bytes:
-    """kind: "summary" (one page), "full", or "complete" (full plus every table in `extras`). lang: "en" or "kn"."""
+              lang: str = "en", remedies: list | None = None) -> bytes:
+    """kind: "summary" (one page), "full", or "complete" (full plus every table in `extras`). lang: "en" or "kn".
+    remedies: rows from remedies.remedy_rows (an empty list prints that none is needed)."""
     today = today or datetime.date.today()
     pdf = _Pdf(lang)
     pdf.set_auto_page_break(auto=False)
@@ -398,6 +402,7 @@ def build_pdf(kind: str, name: str, details: dict, chart: dict, mangal_summary: 
 
     _heading(pdf, t("jl_title", pdf.lang))
     temples = suggestions(chart["grahas"]["Chandra (Moon)"]["rasi"], lagna["rasi"])
+    _key_values(pdf, {t("id_label", pdf.lang): Raw(" - ".join(ishta_devata(chart["grahas"], pdf.lang)))}, cols=1)
     _key_values(pdf, {t(key, pdf.lang): Raw(" - ".join(temple_for(rasi, pdf.lang))) for key, rasi in temples})
     _paragraph(pdf, t("jl_note", pdf.lang), "I", 7)
 
@@ -444,6 +449,15 @@ def build_pdf(kind: str, name: str, details: dict, chart: dict, mangal_summary: 
                [[y.get("Yoga", ""), y.get("Planets", ""), y.get("Details", "")] for y in yogas], [45, 45, 96], size=7.5)
     else:
         _paragraph(pdf, "None of the checked yogas are present in this chart.")
+
+    if remedies is not None:
+        _heading(pdf, t("rm_title", pdf.lang))
+        if remedies:
+            _table(pdf, remedy_headers(pdf.lang), [[Raw(v) for v in row] for row in remedies], [40, 42, 62, 42])
+        else:
+            _paragraph(pdf, t("rm_none", pdf.lang))
+        pdf.ln(1)
+        _paragraph(pdf, t("rm_note", pdf.lang), "I", 7.5)
 
     if kind == "complete":
         for title, df in extras or []:

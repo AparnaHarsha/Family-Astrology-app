@@ -104,6 +104,7 @@ from vedic_engine.prediction import (
     summary_rows,
 )
 from vedic_engine.shani import KINDS as SHANI_KINDS, next_up as shani_next_up, period_rows as shani_rows
+from vedic_engine.remedies import find_doshas, ishta_card, remedies_html, remedy_rows
 from vedic_engine.shani import running_now as shani_running_now, shani_periods
 from vedic_engine.transit import calculate_transits
 from vedic_engine.vargas import SHODASHAVARGA, VARGA_SIGNIFICATION
@@ -853,10 +854,11 @@ if kundli:
                 chart, float(inputs["lat"]), float(inputs["lon"]), datetime.date.fromisoformat(inputs["birth_date"]),
                 kundli["ayanamsa_mode"], kundli["node_mode"], lang=_pd_lang,
             )
+            _pd_remedies = remedy_rows(find_doshas(chart, kundli["ayanamsa_mode"]), _pd_lang)
             _pd_cache = (_pd_key, {
                 "summary": build_pdf("summary", *_pd_args, lang=_pd_lang),
-                "full": build_pdf("full", *_pd_args, lang=_pd_lang),
-                "complete": build_pdf("complete", *_pd_args, _pd_extras, lang=_pd_lang),
+                "full": build_pdf("full", *_pd_args, lang=_pd_lang, remedies=_pd_remedies),
+                "complete": build_pdf("complete", *_pd_args, _pd_extras, lang=_pd_lang, remedies=_pd_remedies),
             })
             st.session_state["pdf_cache"] = _pd_cache
         _pd_pdfs = _pd_cache[1]
@@ -954,8 +956,12 @@ if kundli:
             show_html(section_header_html("🌗 Janma Panchang", "peach", "At the moment of birth"))
             show_html(key_value_table(chart["panchang"], "peach"))
         show_html(section_header_html("🛕 " + T("jl_title"), "peach"))
+        show_html(ishta_card(chart["grahas"], LANG))
         show_html(jyotirlinga_html(moon["rasi"], lagna["rasi"], LANG))
-        st.caption(T("jl_note"))
+        st.caption(T("id_note") + " " + T("jl_note"))
+        show_html(section_header_html("🪔 " + T("rm_title"), "mint"))
+        show_html(remedies_html(find_doshas(chart, kundli["ayanamsa_mode"]), LANG))
+        st.caption(T("rm_note"))
         cap(T("ov_hint"))
 
     with tab_charts:

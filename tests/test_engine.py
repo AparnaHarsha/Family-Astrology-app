@@ -542,13 +542,16 @@ def test_kannada_pdf_has_no_english_or_missing_letters(chart, monkeypatch):
 
     def spy(self, x):
         out = original(self, x)
-        if not isinstance(x, pdf_report.Raw):
+        if x not in ("Test Moon", "Bangalore"):
             printed.append(out)
         return out
 
     monkeypatch.setattr(pdf_report._Pdf, "txt", spy)
     args, extras = _kannada_pdf_inputs(chart)
-    pdf_report.build_pdf("complete", *args, extras, lang="kn")
+    from vedic_engine.remedies import REMEDY, remedy_rows
+
+    rows = remedy_rows([(p, ["debilitated"]) for p in REMEDY], "kn")
+    pdf_report.build_pdf("complete", *args, extras, lang="kn", remedies=rows)
     assert not [p for p in printed if "?" in p][:5]
     allowed = {"UTC", "AM", "PM", "D", "N", "S", "E", "W", "AK", "AmK", "BK", "MK", "PK", "GK", "DK", "PiK", "KP"}
     aspects = {"CN", "OP", "TR", "SQ", "SX", "SS", "NN", "QI", "SSQ", "QC", "BQ"}
@@ -650,3 +653,36 @@ def test_pdf_summary_with_jyotirlinga_fits_one_page(chart, monkeypatch, lang):
                          lang=lang)
     assert ends[0] <= 286, ends  # the footer starts at 287 mm
     assert any(("Bhimashankar" if lang == "en" else "ಭೀಮಾಶಂಕರ") in p for p in printed)
+
+
+def test_ishta_devata_rule():
+    from vedic_engine.constants import RASIS
+    from vedic_engine.jaimini import KARAKA_PLANETS
+    from vedic_engine.remedies import ishta_devata, ishta_planet
+
+    # The Sun is Atmakaraka (28°) with Karakamsha Mesha, so the 12th is Meena
+    g = {p: {"lon": 5.0 + i, "d9_rasi": "Simha"} for i, p in enumerate(KARAKA_PLANETS)}
+    g["Rahu (North Node)"] = {"lon": 3.0, "d9_rasi": "Tula"}
+    g["Ketu (South Node)"] = {"lon": 183.0, "d9_rasi": "Mesha"}
+    g["Surya (Sun)"] = {"lon": 28.0, "d9_rasi": "Mesha"}
+    assert ishta_planet(g) == "Guru (Jupiter)"  # empty Meena: its lord
+    g["Chandra (Moon)"]["d9_rasi"] = "Meena"
+    assert ishta_devata(g)[0].startswith("Gauri")
+    g["Shukra (Venus)"]["d9_rasi"] = "Meena"  # exalted there, so it comes before the Moon
+    assert ishta_devata(g) == ("Lakshmi", "Om Mahalakshmyai Namah")
+    g["Surya (Sun)"]["d9_rasi"] = RASIS[7]  # 12th = Tula, with Rahu
+    assert ishta_devata(g, "kn")[0] == "ದುರ್ಗಾ"
+
+
+def test_remedies(chart):
+    from vedic_engine.remedies import ISHTA, REMEDY, find_doshas, remedies_html, remedy_rows
+
+    assert all(len(x) == 5 for table in (ISHTA, REMEDY) for texts in table.values() for x in texts)
+    # Moon in Makara: Sade Sati ran until 29-03-2025; Mangal Dosha is cancelled in this chart
+    running = dict(find_doshas(chart, swe.SIDM_LAHIRI, datetime.date(2024, 1, 1)))
+    assert running["Shani (Saturn)"] == ["sh_sadesati"] and "Mangala (Mars)" not in running
+    later = dict(find_doshas(chart, swe.SIDM_LAHIRI, datetime.date(2026, 12, 23)))
+    assert "Shani (Saturn)" not in later
+    rows = remedy_rows([("Shani (Saturn)", ["sh_sadesati"]), ("Mangala (Mars)", ["md_title", "debilitated"])])
+    assert rows[0][0] == "Sade Sati" and "Hanuman Chalisa" in rows[0][2] and "Debilitated" in rows[1][0]
+    assert "✅" in remedies_html([]) and "Thirunallar" in remedies_html([("Shani (Saturn)", ["sh_sadesati"])])

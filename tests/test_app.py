@@ -45,6 +45,9 @@ def test_app_generates_and_renders_all_tabs():
     temple = next(m.value for m in at.markdown if "fva-jyotirlinga" in m.value)
     assert temple.index("Bhimashankar") < temple.index("Omkareshwar")
     assert any("matter of faith" in c.value for c in at.caption)
+    assert any("fva-ishta" in m.value and "Om " in m.value for m in at.markdown)
+    assert any("fva-remedies" in m.value for m in at.markdown)
+    assert any("no costly pooja" in c.value for c in at.caption)
     # Predictions tab: monthly, yearly and 5-year cards
     page = " ".join(m.value for m in at.markdown)
     assert "Career &amp; work" in page or "Career & work" in page
