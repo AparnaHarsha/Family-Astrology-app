@@ -557,7 +557,7 @@ def test_kannada_pdf_has_no_english_or_missing_letters(chart, monkeypatch):
     args, extras = _kannada_pdf_inputs(chart)
     from vedic_engine.remedies import REMEDY, remedy_rows
 
-    rows = remedy_rows([(p, ["debilitated"]) for p in REMEDY], "kn")
+    rows = remedy_rows([(p, ["Debilitated"]) for p in REMEDY], "kn")
     pdf_report.build_pdf("complete", *args, extras, lang="kn", remedies=rows)
     assert not [p for p in printed if "?" in p][:5]
     allowed = {"UTC", "AM", "PM", "D", "N", "S", "E", "W", "AK", "AmK", "BK", "MK", "PK", "GK", "DK", "PiK", "KP"}
@@ -682,7 +682,10 @@ def test_ishta_devata_rule():
 
 
 def test_remedies(chart):
-    from vedic_engine.remedies import ISHTA, REMEDY, find_doshas, remedies_html, remedy_rows
+    from vedic_engine.remedies import ISHTA, NORTH, REMEDY, SOUTH_2, find_doshas, remedies_html, remedy_rows
+
+    assert set(REMEDY) == set(SOUTH_2) == set(NORTH) == set(ISHTA)
+    assert all(len(x) == 5 for table in (SOUTH_2, NORTH) for x in table.values())
 
     assert all(len(x) == 5 for table in (ISHTA, REMEDY) for texts in table.values() for x in texts)
     # Moon in Makara: Sade Sati ran until 29-03-2025; Mangal Dosha is cancelled in this chart
@@ -690,6 +693,11 @@ def test_remedies(chart):
     assert running["Shani (Saturn)"] == ["sh_sadesati"] and "Mangala (Mars)" not in running
     later = dict(find_doshas(chart, swe.SIDM_LAHIRI, datetime.date(2026, 12, 23)))
     assert "Shani (Saturn)" not in later
-    rows = remedy_rows([("Shani (Saturn)", ["sh_sadesati"]), ("Mangala (Mars)", ["md_title", "debilitated"])])
+    # Guru Mahadasha with Rahu Antardasha at the end of 2026; Rahu Mahadasha in 2000; Ketu Antardasha never shows as Rahu
+    assert later["Rahu (North Node)"] == ["Antardasha"] and "Ketu (South Node)" not in later
+    assert "Mahadasha" in dict(find_doshas(chart, swe.SIDM_LAHIRI, datetime.date(2000, 1, 1)))["Rahu (North Node)"]
+    ketu = remedy_rows([("Ketu (South Node)", ["Mahadasha"])])[0]
+    assert ketu[0].startswith("Ketu") and "Patala Ganapati" in ketu[3] and "Chintaman" in ketu[4]
+    rows = remedy_rows([("Shani (Saturn)", ["sh_sadesati"]), ("Mangala (Mars)", ["md_title", "Debilitated"])])
     assert rows[0][0] == "Sade Sati" and "Hanuman Chalisa" in rows[0][2] and "Debilitated" in rows[1][0]
     assert "✅" in remedies_html([]) and "Thirunallar" in remedies_html([("Shani (Saturn)", ["sh_sadesati"])])

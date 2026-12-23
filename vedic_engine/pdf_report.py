@@ -453,7 +453,7 @@ def build_pdf(kind: str, name: str, details: dict, chart: dict, mangal_summary: 
     if remedies is not None:
         _heading(pdf, t("rm_title", pdf.lang))
         if remedies:
-            _table(pdf, remedy_headers(pdf.lang), [[Raw(v) for v in row] for row in remedies], [40, 42, 62, 42])
+            _table(pdf, remedy_headers(pdf.lang), [[Raw(v) for v in row] for row in remedies], [32, 34, 44, 42, 34])
         else:
             _paragraph(pdf, t("rm_none", pdf.lang))
         pdf.ln(1)

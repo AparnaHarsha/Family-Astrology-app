@@ -11,11 +11,12 @@ import datetime
 import html
 
 from .constants import RASI_LORDS, RASIS
+from .dasha import compute_vimshottari_periods, running_path
 from .i18n import _ORDER, _TEXT, t
 from .i18n_render import L
 from .jaimini import compute_chara_karakas
 from .mangal import mangal_dosha
-from .planet_status import EXALTATION, JUPITER, MARS, MERCURY, MOON, OWN_SIGNS, SATURN, SUN, VENUS
+from .planet_status import EXALTATION, JUPITER, KETU, MARS, MERCURY, MOON, OWN_SIGNS, RAHU, SATURN, SUN, VENUS
 
 _SHIVA_MANTRA = ("Om Namah Shivaya", "ಓಂ ನಮಃ ಶಿವಾಯ", "ఓం నమః శివాయ", "ஓம் நமசிவாய", "ॐ नमः शिवाय")
 _VISHNU = (("Vishnu", "ವಿಷ್ಣು", "విష్ణువు", "விஷ்ணு", "विष्णु"),
@@ -34,9 +35,9 @@ ISHTA = {
     VENUS: (("Lakshmi", "ಲಕ್ಷ್ಮಿ", "లక్ష్మి", "லட்சுமி", "लक्ष्मी"),
             ("Om Mahalakshmyai Namah", "ಓಂ ಮಹಾಲಕ್ಷ್ಮ್ಯೈ ನಮಃ", "ఓం మహాలక్ష్మ్యై నమః", "ஓம் மகாலட்சுமியை நமஹ", "ॐ महालक्ष्म्यै नमः")),
     SATURN: _VISHNU,
-    "Rahu (North Node)": (("Durga", "ದುರ್ಗಾ", "దుర్గ", "துர்க்கை", "दुर्गा"),
+    RAHU: (("Durga", "ದುರ್ಗಾ", "దుర్గ", "துர்க்கை", "दुर्गा"),
                           ("Om Durgayai Namah", "ಓಂ ದುರ್ಗಾಯೈ ನಮಃ", "ఓం దుర్గాయై నమః", "ஓம் துர்காயை நமஹ", "ॐ दुर्गायै नमः")),
-    "Ketu (South Node)": (("Ganesha", "ಗಣೇಶ", "గణేశుడు", "விநாயகர்", "गणेश"),
+    KETU: (("Ganesha", "ಗಣೇಶ", "గణేశుడు", "விநாயகர்", "गणेश"),
                           ("Om Gam Ganapataye Namah", "ಓಂ ಗಂ ಗಣಪತಯೇ ನಮಃ", "ఓం గం గణపతయే నమః", "ஓம் கம் கணபதயே நமஹ", "ॐ गं गणपतये नमः")),
 }
 
@@ -87,6 +88,53 @@ REMEDY = {
          "சனி: அனுமன் சாலீசா படியுங்கள், நல்லெண்ணெய் விளக்கேற்றுங்கள், தேவையுள்ளவருக்கு உதவுங்கள்",
          "शनिवार: हनुमान चालीसा पढ़ें, तिल के तेल का दीया जलाएँ, ज़रूरतमंद की मदद करें"),
         ("Thirunallar, Karaikal", "ತಿರುನಳ್ಳಾರ್, ಕಾರೈಕಲ್", "తిరునళ్ళార్, కారైకాల్", "திருநள்ளாறு, காரைக்கால்", "तिरुनल्लार, कराईकल")),
+    RAHU: (
+        ("Om Rahave Namah", "ಓಂ ರಾಹವೇ ನಮಃ", "ఓం రాహవే నమః", "ஓம் ராகவே நமஹ", "ॐ राहवे नमः"),
+        ("Every day: a short prayer to Durga", "ಪ್ರತಿದಿನ: ದುರ್ಗಾದೇವಿಗೆ ಚಿಕ್ಕ ಪ್ರಾರ್ಥನೆ", "ప్రతిరోజు: దుర్గాదేవికి చిన్న ప్రార్థన",
+         "தினமும்: துர்க்கைக்குச் சிறு பிரார்த்தனை", "प्रतिदिन: माँ दुर्गा की छोटी प्रार्थना"),
+        ("Thirunageswaram, Tamil Nadu", "ತಿರುನಾಗೇಶ್ವರಂ, ತಮಿಳುನಾಡು", "తిరునాగేశ్వరం, తమిళనాడు", "திருநாகேஸ்வரம், தமிழ்நாடு", "तिरुनागेश्वरम, तमिलनाडु")),
+    KETU: (
+        ("Om Ketave Namah", "ಓಂ ಕೇತವೇ ನಮಃ", "ఓం కేతవే నమః", "ஓம் கேதவே நமஹ", "ॐ केतवे नमः"),
+        ("Every day: a short prayer to Ganesha", "ಪ್ರತಿದಿನ: ಗಣೇಶನಿಗೆ ಚಿಕ್ಕ ಪ್ರಾರ್ಥನೆ", "ప్రతిరోజు: గణేశునికి చిన్న ప్రార్థన",
+         "தினமும்: விநாயகருக்குச் சிறு பிரார்த்தனை", "प्रतिदिन: गणेश जी की छोटी प्रार्थना"),
+        ("Keezhaperumpallam, Tamil Nadu", "ಕೀಳಪೆರುಂಪಳ್ಳಂ, ತಮಿಳುನಾಡು", "కీళపెరుంపళ్ళం, తమిళనాడు", "கீழப்பெரும்பள்ளம், தமிழ்நாடு", "कीळपेरुम्पल्लम, तमिलनाडु")),
+}
+
+# A second southern temple (Karnataka or Andhra Pradesh) and a northern one, each in 5 languages. Where a planet has
+# no well-known temple of its own, the temple is of the deity worshipped for it.
+SOUTH_2 = {
+    SUN: ("Arasavalli, Andhra Pradesh", "ಅರಸವಲ್ಲಿ, ಆಂಧ್ರಪ್ರದೇಶ", "అరసవల్లి, ఆంధ్రప్రదేశ్", "அரசவல்லி, ஆந்திரா", "अरसवल्ली, आंध्र प्रदेश"),
+    MOON: ("Somarama, Bhimavaram, Andhra Pradesh", "ಸೋಮಾರಾಮ, ಭೀಮವರಂ, ಆಂಧ್ರಪ್ರದೇಶ", "సోమారామం, భీమవరం, ఆంధ్రప్రదేశ్",
+           "சோமாராமம், பீமாவரம், ஆந்திரா", "सोमाराम, भीमावरम, आंध्र प्रदेश"),
+    MARS: ("Kukke Subrahmanya, Karnataka", "ಕುಕ್ಕೆ ಸುಬ್ರಹ್ಮಣ್ಯ, ಕರ್ನಾಟಕ", "కుక్కే సుబ్రహ్మణ్య, కర్ణాటక", "குக்கே சுப்ரமண்யா, கர்நாடகா", "कुक्के सुब्रह्मण्य, कर्नाटक"),
+    MERCURY: ("Udupi Sri Krishna, Karnataka", "ಉಡುಪಿ ಶ್ರೀಕೃಷ್ಣ, ಕರ್ನಾಟಕ", "ఉడుపి శ్రీకృష్ణ, కర్ణాటక", "உடுப்பி ஸ்ரீகிருஷ்ணர், கர்நாடகா", "उडुपी श्रीकृष्ण, कर्नाटक"),
+    JUPITER: ("Sringeri, Karnataka", "ಶೃಂಗೇರಿ, ಕರ್ನಾಟಕ", "శృంగేరి, కర్ణాటక", "சிருங்கேரி, கர்நாடகா", "शृंगेरी, कर्नाटक"),
+    VENUS: ("Goravanahalli Mahalakshmi, Karnataka", "ಗೊರವನಹಳ್ಳಿ ಮಹಾಲಕ್ಷ್ಮಿ, ಕರ್ನಾಟಕ", "గొరవనహళ్ళి మహాలక్ష్మి, కర్ణాటక",
+            "கொரவனஹள்ளி மகாலட்சுமி, கர்நாடகா", "गोरवनहल्ली महालक्ष्मी, कर्नाटक"),
+    SATURN: ("Mandapalli, Andhra Pradesh", "ಮಂದಪಲ್ಲಿ, ಆಂಧ್ರಪ್ರದೇಶ", "మందపల్లి, ఆంధ్రప్రదేశ్", "மந்தபள்ளி, ஆந்திரா", "मंदपल्ली, आंध्र प्रदेश"),
+    RAHU: ("Srikalahasti, Andhra Pradesh", "ಶ್ರೀಕಾಳಹಸ್ತಿ, ಆಂಧ್ರಪ್ರದೇಶ", "శ్రీకాళహస్తి, ఆంధ్రప్రదేశ్", "ஸ்ரீகாளஹஸ்தி, ஆந்திரா", "श्रीकालहस्ती, आंध्र प्रदेश"),
+    KETU: ("Patala Ganapati (underground Ganesha), Srikalahasti, Andhra Pradesh",
+           "ಪಾತಾಳ ಗಣಪತಿ (ನೆಲದಡಿಯ ಗಣೇಶ), ಶ್ರೀಕಾಳಹಸ್ತಿ, ಆಂಧ್ರಪ್ರದೇಶ", "పాతాళ గణపతి (భూగర్భ గణేశుడు), శ్రీకాళహస్తి, ఆంధ్రప్రదేశ్",
+           "பாதாள விநாயகர் (நிலத்தடி), ஸ்ரீகாளஹஸ்தி, ஆந்திரா", "पाताल गणपति (भूमिगत गणेश), श्रीकालहस्ती, आंध्र प्रदेश"),
+}
+NORTH = {
+    SUN: ("Deo Surya Mandir, Aurangabad, Bihar", "ದೇವ್ ಸೂರ್ಯ ಮಂದಿರ, ಔರಂಗಾಬಾದ್, ಬಿಹಾರ", "దేవ్ సూర్య మందిరం, ఔరంగాబాద్, బీహార్",
+          "தேவ் சூரியன் கோவில், ஔரங்காபாத், பீகார்", "देव सूर्य मंदिर, औरंगाबाद, बिहार"),
+    MOON: ("Somnath, Gujarat", "ಸೋಮನಾಥ, ಗುಜರಾತ್", "సోమనాథ్, గుజరాత్", "சோமநாதர், குஜராத்", "सोमनाथ, गुजरात"),
+    MARS: ("Mangalnath, Ujjain, Madhya Pradesh", "ಮಂಗಳನಾಥ, ಉಜ್ಜಯಿನಿ, ಮಧ್ಯಪ್ರದೇಶ", "మంగళ్‌నాథ్, ఉజ్జయిని, మధ్యప్రదేశ్",
+           "மங்கள்நாத், உஜ்ஜைன், மத்தியப் பிரதேசம்", "मंगलनाथ, उज्जैन, मध्य प्रदेश"),
+    MERCURY: ("Dwarkadhish, Mathura, Uttar Pradesh", "ದ್ವಾರಕಾಧೀಶ, ಮಥುರಾ, ಉತ್ತರಪ್ರದೇಶ", "ద్వారకాధీశ్, మథుర, ఉత్తరప్రదేశ్",
+              "துவாரகாதீஷ், மதுரா, உத்தரப் பிரதேசம்", "द्वारकाधीश, मथुरा, उत्तर प्रदेश"),
+    JUPITER: ("Brihaspati temple, Varanasi, Uttar Pradesh", "ಬೃಹಸ್ಪತಿ ಮಂದಿರ, ವಾರಾಣಸಿ, ಉತ್ತರಪ್ರದೇಶ", "బృహస్పతి మందిరం, వారణాసి, ఉత్తరప్రదేశ్",
+              "பிரகஸ்பதி கோவில், வாரணாசி, உத்தரப் பிரதேசம்", "बृहस्पति मंदिर, वाराणसी, उत्तर प्रदेश"),
+    VENUS: ("Laxminarayan (Birla Mandir), Delhi", "ಲಕ್ಷ್ಮೀನಾರಾಯಣ (ಬಿರ್ಲಾ ಮಂದಿರ), ದೆಹಲಿ", "లక్ష్మీనారాయణ (బిర్లా మందిర్), ఢిల్లీ",
+            "லட்சுமி நாராயணர் (பிர்லா மந்திர்), டெல்லி", "लक्ष्मीनारायण (बिड़ला मंदिर), दिल्ली"),
+    SATURN: ("Kokilavan, Kosi Kalan, Uttar Pradesh", "ಕೋಕಿಲಾವನ, ಕೋಸಿ ಕಲಾಂ, ಉತ್ತರಪ್ರದೇಶ", "కోకిలావన్, కోసి కలాన్, ఉత్తరప్రదేశ్",
+             "கோகிலாவன், கோசி கலான், உத்தரப் பிரதேசம்", "कोकिलावन, कोसी कलाँ, उत्तर प्रदेश"),
+    RAHU: ("Rahu temple, Paithani, Uttarakhand", "ರಾಹು ಮಂದಿರ, ಪೈಠಾಣಿ, ಉತ್ತರಾಖಂಡ", "రాహు మందిరం, పైఠాణి, ఉత్తరాఖండ్",
+           "ராகு கோவில், பைடானி, உத்தராகண்ட்", "राहु मंदिर, पैठाणी, उत्तराखंड"),
+    KETU: ("Chintaman Ganesh, Ujjain, Madhya Pradesh", "ಚಿಂತಾಮನ್ ಗಣೇಶ, ಉಜ್ಜಯಿನಿ, ಮಧ್ಯಪ್ರದೇಶ", "చింతామన్ గణేశ్, ఉజ్జయిని, మధ్యప్రదేశ్",
+           "சிந்தாமன் கணேஷ், உஜ்ஜைன், மத்தியப் பிரதேசம்", "चिंतामन गणेश, उज्जैन, मध्य प्रदेश"),
 }
 
 _TEXT.update({
@@ -106,7 +154,10 @@ _TEXT.update({
     "rm_for": ("For", "ಯಾವುದಕ್ಕೆ", "దేనికి", "எதற்கு", "किसके लिए"),
     "rm_mantra": ("Mantra (free)", "ಮಂತ್ರ (ಉಚಿತ)", "మంత్రం (ఉచితం)", "மந்திரம் (இலவசம்)", "मंत्र (निःशुल्क)"),
     "rm_home": ("At home (free)", "ಮನೆಯಲ್ಲಿ (ಉಚಿತ)", "ఇంట్లో (ఉచితం)", "வீட்டில் (இலவசம்)", "घर पर (निःशुल्क)"),
-    "rm_temple": ("Temple (optional)", "ದೇವಸ್ಥಾನ (ಐಚ್ಛಿಕ)", "ఆలయం (ఐచ్ఛికం)", "கோவில் (விருப்பம்)", "मंदिर (वैकल्पिक)"),
+    "rm_south": ("South India temples (optional)", "ದಕ್ಷಿಣ ಭಾರತದ ದೇವಸ್ಥಾನ (ಐಚ್ಛಿಕ)", "దక్షిణ భారత ఆలయాలు (ఐచ్ఛికం)",
+                 "தென்னிந்தியக் கோவில்கள் (விருப்பம்)", "दक्षिण भारत के मंदिर (वैकल्पिक)"),
+    "rm_north": ("North India temple (optional)", "ಉತ್ತರ ಭಾರತದ ದೇವಸ್ಥಾನ (ಐಚ್ಛಿಕ)", "ఉత్తర భారత ఆలయం (ఐచ్ఛికం)",
+                 "வட இந்தியக் கோவில் (விருப்பம்)", "उत्तर भारत का मंदिर (वैकल्पिक)"),
     "rm_none": (
         "None of the doshas checked here needs a remedy now. Daily prayer to your Ishta Devata is enough.",
         "ಇಲ್ಲಿ ಪರಿಶೀಲಿಸಿದ ಯಾವ ದೋಷಕ್ಕೂ ಈಗ ಪರಿಹಾರ ಬೇಕಿಲ್ಲ. ಇಷ್ಟ ದೇವತೆಯ ನಿತ್ಯ ಪ್ರಾರ್ಥನೆ ಸಾಕು.",
@@ -114,22 +165,25 @@ _TEXT.update({
         "இங்கே பார்த்த எந்த தோஷத்திற்கும் இப்போது பரிகாரம் தேவையில்லை. இஷ்ட தெய்வத்தின் தினசரி வழிபாடு போதும்.",
         "यहाँ जाँचे गए किसी दोष के लिए अभी उपाय की ज़रूरत नहीं है। इष्ट देवता की नित्य प्रार्थना पर्याप्त है।"),
     "rm_note": (
-        "Checked: Mangal Dosha, Sade Sati, Ardhashtama and Ashtama Shani, and debilitated planets. "
-        "The free remedies are enough: say the mantra 108 times, or as many as you can. Any nearby temple is fine, and no costly pooja "
+        "Checked: Mangal Dosha, Sade Sati, Ardhashtama and Ashtama Shani, Rahu or Ketu Dasha and Antardasha, and debilitated planets. "
+        "The free remedies are enough: say the mantra 108 times, or as many as you can. Choose the temple nearest to you; any local temple is fine too, and no costly pooja "
         "is needed. These are acts of faith, not a guarantee, and do not replace a doctor or other expert help.",
-        "ಪರಿಶೀಲಿಸಿದ್ದು: ಕುಜ ದೋಷ, ಸಾಡೇಸಾತಿ, ಅರ್ಧಾಷ್ಟಮ ಮತ್ತು ಅಷ್ಟಮ ಶನಿ, ನೀಚ ಗ್ರಹಗಳು. "
-        "ಉಚಿತ ಪರಿಹಾರಗಳೇ ಸಾಕು: ಮಂತ್ರವನ್ನು 108 ಬಾರಿ ಅಥವಾ ಸಾಧ್ಯವಾದಷ್ಟು ಜಪಿಸಿ. ಹತ್ತಿರದ ಯಾವ ದೇವಸ್ಥಾನವಾದರೂ ಸರಿ, ದುಬಾರಿ ಪೂಜೆ ಬೇಕಿಲ್ಲ. "
+        "ಪರಿಶೀಲಿಸಿದ್ದು: ಕುಜ ದೋಷ, ಸಾಡೇಸಾತಿ, ಅರ್ಧಾಷ್ಟಮ ಮತ್ತು ಅಷ್ಟಮ ಶನಿ, ರಾಹು ಅಥವಾ ಕೇತು ದಶೆ ಮತ್ತು ಅಂತರ್ದಶೆ, ನೀಚ ಗ್ರಹಗಳು. "
+        "ಉಚಿತ ಪರಿಹಾರಗಳೇ ಸಾಕು: ಮಂತ್ರವನ್ನು 108 ಬಾರಿ ಅಥವಾ ಸಾಧ್ಯವಾದಷ್ಟು ಜಪಿಸಿ. ನಿಮಗೆ ಹತ್ತಿರದ ದೇವಸ್ಥಾನ ಆರಿಸಿ, ಊರಿನ ಯಾವ ದೇವಸ್ಥಾನವಾದರೂ ಸರಿ, ದುಬಾರಿ ಪೂಜೆ ಬೇಕಿಲ್ಲ. "
         "ಇವು ನಂಬಿಕೆಯ ಆಚರಣೆಗಳು, ಖಾತರಿಯಲ್ಲ; ವೈದ್ಯರ ಅಥವಾ ತಜ್ಞರ ಸಹಾಯಕ್ಕೆ ಬದಲಿ ಅಲ್ಲ.",
-        "పరిశీలించినవి: కుజ దోషం, ఏలినాటి శని, అర్ధాష్టమ, అష్టమ శని, నీచ గ్రహాలు. "
-        "ఉచిత పరిహారాలే చాలు: మంత్రాన్ని 108 సార్లు లేదా వీలైనన్ని సార్లు జపించండి. దగ్గరలోని ఏ ఆలయమైనా సరే, ఖరీదైన పూజ అవసరం లేదు. "
+        "పరిశీలించినవి: కుజ దోషం, ఏలినాటి శని, అర్ధాష్టమ, అష్టమ శని, రాహు లేదా కేతు దశ, అంతర్దశ, నీచ గ్రహాలు. "
+        "ఉచిత పరిహారాలే చాలు: మంత్రాన్ని 108 సార్లు లేదా వీలైనన్ని సార్లు జపించండి. మీకు దగ్గరి ఆలయాన్ని ఎంచుకోండి, ఊరిలోని ఏ ఆలయమైనా సరే, ఖరీదైన పూజ అవసరం లేదు. "
         "ఇవి విశ్వాస ఆచారాలు, హామీ కాదు; వైద్యుల లేదా నిపుణుల సహాయానికి ప్రత్యామ్నాయం కాదు.",
-        "பார்த்தவை: செவ்வாய் தோஷம், ஏழரைச் சனி, அர்த்தாஷ்டம, அஷ்டமச் சனி, நீச கிரகங்கள். "
-        "இலவசப் பரிகாரங்களே போதும்: மந்திரத்தை 108 முறை அல்லது முடிந்தவரை ஜபியுங்கள். அருகிலுள்ள எந்தக் கோவிலும் போதும், செலவான பூஜை தேவையில்லை. "
+        "பார்த்தவை: செவ்வாய் தோஷம், ஏழரைச் சனி, அர்த்தாஷ்டம, அஷ்டமச் சனி, ராகு அல்லது கேது தசை, புத்தி, நீச கிரகங்கள். "
+        "இலவசப் பரிகாரங்களே போதும்: மந்திரத்தை 108 முறை அல்லது முடிந்தவரை ஜபியுங்கள். உங்களுக்கு அருகிலுள்ள கோவிலைத் தேர்ந்தெடுங்கள், உள்ளூர்க் கோவிலும் போதும், செலவான பூஜை தேவையில்லை. "
         "இவை நம்பிக்கை வழிபாடுகள், உத்தரவாதம் அல்ல; மருத்துவர் அல்லது நிபுணர் உதவிக்கு மாற்றல்ல.",
-        "जाँचे गए: मंगल दोष, साढ़ेसाती, अर्धाष्टम और अष्टम शनि, नीच ग्रह। "
-        "निःशुल्क उपाय ही पर्याप्त हैं: मंत्र 108 बार या जितना हो सके जपें। पास का कोई भी मंदिर ठीक है, महँगी पूजा की ज़रूरत नहीं। "
+        "जाँचे गए: मंगल दोष, साढ़ेसाती, अर्धाष्टम और अष्टम शनि, राहु या केतु की दशा और अंतर्दशा, नीच ग्रह। "
+        "निःशुल्क उपाय ही पर्याप्त हैं: मंत्र 108 बार या जितना हो सके जपें। अपने पास का मंदिर चुनें, स्थानीय मंदिर भी ठीक है, महँगी पूजा की ज़रूरत नहीं। "
         "ये श्रद्धा के कार्य हैं, गारंटी नहीं; डॉक्टर या विशेषज्ञ की मदद का विकल्प नहीं।"),
 })
+
+
+_PLANET_REASONS = ("Debilitated", "Mahadasha", "Antardasha")  # printed after the planet's name
 
 
 def _idx(lang: str) -> int:
@@ -167,23 +221,32 @@ def find_doshas(chart: dict, ayanamsa_mode: int, today: datetime.date | None = N
             found.setdefault(SATURN, []).append("sh_" + kind)
     cancelled = {y["Planets"] for y in chart.get("yogas") or [] if y["Yoga"].startswith("Neecha Bhanga")}
     for planet in REMEDY:
+        if planet in (RAHU, KETU):  # their exaltation signs are disputed, so only their periods count
+            continue
         english = planet.split("(")[1].rstrip(")")
         if chart["planet_status"][planet]["dignity"] == "Debilitated" and english not in cancelled:
-            found.setdefault(planet, []).append("debilitated")
+            found.setdefault(planet, []).append("Debilitated")
+    when = datetime.datetime.combine(today, datetime.time(12), tzinfo=chart["local_dt"].tzinfo)
+    dashas = compute_vimshottari_periods(chart["grahas"][MOON]["lon"], chart["local_dt"], 2)
+    for level, period in zip(("Mahadasha", "Antardasha"), running_path(dashas, when)):
+        for node in (RAHU, KETU):
+            if period["lord"].startswith(node.split()[0]):
+                found.setdefault(node, []).append(level)
     return list(found.items())
 
 
 def remedy_rows(doshas: list, lang: str = "en") -> list:
-    """Table rows: what it is for, mantra, home practice, temple."""
+    """Table rows: what it is for, mantra, home practice, southern temples, northern temple."""
     rows = []
     for planet, reasons in doshas:
-        why = ", ".join(f"{L(planet, lang)} - {L('Debilitated', lang)}" if r == "debilitated" else t(r, lang) for r in reasons)
-        rows.append([why] + [text[_idx(lang)] for text in REMEDY[planet]])
+        why = ", ".join(f"{L(planet, lang)} - {L(r, lang)}" if r in _PLANET_REASONS else t(r, lang) for r in reasons)
+        mantra, home, south = (text[_idx(lang)] for text in REMEDY[planet])
+        rows.append([why, mantra, home, f"{south}; {SOUTH_2[planet][_idx(lang)]}", NORTH[planet][_idx(lang)]])
     return rows
 
 
 def headers(lang: str = "en") -> list:
-    return [t(k, lang) for k in ("rm_for", "rm_mantra", "rm_home", "rm_temple")]
+    return [t(k, lang) for k in ("rm_for", "rm_mantra", "rm_home", "rm_south", "rm_north")]
 
 
 def ishta_card(grahas: dict, lang: str = "en") -> str:
@@ -207,7 +270,7 @@ def remedies_html(doshas: list, lang: str = "en") -> str:
     for why, *texts in remedy_rows(doshas, lang):
         lines = "".join(
             f'<div style="margin-top:5px;">{icon} <b>{html.escape(label)}:</b> {html.escape(text)}</div>'
-            for icon, label, text in zip("📿🏠🛕", labels, texts)
+            for icon, label, text in zip("📿🏠🛕🛕", labels, texts)
         )
         cards.append(
             '<div style="background:#f2fbf6;border:1px solid #c7e6d5;border-left:5px solid #2f7d5b;border-radius:10px;'
