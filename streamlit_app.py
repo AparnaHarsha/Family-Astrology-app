@@ -108,7 +108,7 @@ from vedic_engine.shani import KINDS as SHANI_KINDS, next_up as shani_next_up, p
 from vedic_engine.remedies import find_doshas, ishta_card, remedies_html, remedy_rows
 from vedic_engine.shani import running_now as shani_running_now, shani_periods
 from vedic_engine.transit import calculate_transits
-from vedic_engine.vargas import SHODASHAVARGA, VARGA_SIGNIFICATION
+from vedic_engine.vargas import SHODASHAVARGA, VARGA_SIGNIFICATION, varga_sign_index
 from vedic_engine.yogas import CHECKED_YOGAS
 
 MIN_YEAR = 1800
@@ -1033,6 +1033,17 @@ if kundli:
             render_chart(lagna["rasi"], chart["chalit_placements"], T("c_chalit"), theme="mint", chalit=True)
         with c4:
             render_chart(lagna["d3_rasi"], chart["d3_placements"], T("c_d3"), theme="sky", division=3)
+
+        c5, c6 = st.columns(2)
+        with c5:
+            _hora = chart["varga_charts"]["D-2"]
+            render_chart(_hora["lagna_rasi"], _hora["placements"], T("c_d2"), theme="gold", division=2)
+        with c6:
+            show_html(section_header_html("💰 " + T("c_d2"), "gold"))
+            for _label, _sign in (("hora_sun", 4), ("hora_moon", 3)):  # Simha = Sun's Hora, Karka = Moon's
+                _in = [L(k) for k, g in chart["grahas"].items() if varga_sign_index(g["lon"], 2) == _sign]
+                st.markdown(f"**{T(_label)}:** " + (", ".join(_in) or "—"))
+            st.caption(T("hora_note"))
 
         cap(
             "Rashi (D-1) places planets strictly by 30° sign. "

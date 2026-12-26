@@ -41,6 +41,10 @@ def test_app_generates_and_renders_all_tabs():
     # Degrees of the Lagna and all grahas: one horizontal strip
     strip = next(m.value for m in at.markdown if "fva-degree-strip" in m.value)
     assert strip.count("<div title=") == 13 and "auto-fit" in strip and "Karka" in strip
+    # Hora (D-2) chart on the Charts tab: every graha sits in the Sun's or the Moon's Hora, once
+    assert any("Hora (D-2)" in m.value and "<table" in m.value for m in at.markdown)
+    hora = [m.value for m in at.markdown if m.value.startswith(("**☀️ Sun's Hora", "**🌙 Moon's Hora"))]
+    assert len(hora) == 2 and all(sum(g in h for h in hora) == 1 for g in chart["grahas"])
     # Jyotirlinga: Moon in Makara, Lagna Karka
     temple = next(m.value for m in at.markdown if "fva-jyotirlinga" in m.value)
     assert temple.index("Bhimashankar") < temple.index("Omkareshwar")
