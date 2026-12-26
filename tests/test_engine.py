@@ -86,6 +86,51 @@ def test_ashtakavarga_totals(chart):
     assert sum(av["sav"]) == 337
 
 
+# B.V. Raman's Standard Horoscope: bindus before and after both reductions, Mesha to Meena, Sun to Saturn
+RAMAN = """5 0 5 2 4 0 4 0 3 0 7 4 5 2
+3 3 3 1 3 2 6 2 4 0 4 0 2 0
+5 2 5 2 4 3 4 1 7 3 4 0 4 3
+4 0 5 1 3 0 5 2 6 2 3 0 4 2
+4 0 3 0 4 1 5 1 4 1 3 0 3 0
+4 4 2 0 1 0 5 1 4 0 4 0 3 1
+3 0 3 0 1 0 3 0 6 2 5 1 5 4
+5 1 4 0 5 2 6 3 4 0 3 0 2 0
+5 0 6 1 3 0 4 0 5 2 4 1 3 0
+0 0 5 3 2 0 4 0 5 1 5 1 3 1
+5 2 3 0 5 4 5 2 4 0 4 0 1 0
+5 0 5 1 4 1 3 0 4 0 6 1 4 2"""
+
+
+def test_shodhya_pinda_published_example():
+    from vedic_engine.kakshya_pinda import pinda_table, reduced_table, shodhya_pinda
+
+    rows = [[int(n) for n in line.split()] for line in RAMAN.splitlines()]
+    positions = dict(zip(PLANETS, [5, 10, 7, 6, 2, 5, 4]))
+    sp = shodhya_pinda({"bav": {p: [r[2 * i] for r in rows] for i, p in enumerate(PLANETS)}, "positions": positions})
+    for i, p in enumerate(PLANETS):
+        assert sp[p]["reduced"] == [r[2 * i + 1] for r in rows], p
+    # Sun, by hand: 3x10 + 2x8 + 4x5 + 1x8 + 2x11 = 96; Virgo 4x(5+7), Aquarius 2x5, Scorpio 1x8, Gemini 2x10 = 86
+    sun = sp["Surya (Sun)"]
+    assert (sun["rashi"], sun["graha"], sun["total"]) == (96, 86, 182)
+    assert list(pinda_table(sp)["Shodhya Pinda"])[0] == 182 and len(reduced_table(sp, "trikona")) == 13
+
+
+def test_kakshya(chart):
+    from vedic_engine.kakshya_pinda import kakshya_at, kakshya_grid, kakshya_table
+
+    assert kakshya_at(0) == (0, 0) and kakshya_at(3.74) == (0, 0) and kakshya_at(3.75) == (0, 1)
+    assert kakshya_at(359.999) == (11, 7) and kakshya_at(45) == (1, 4)
+    av = compute_ashtakavarga(chart["grahas"], chart["lagna"]["rasi"])
+    lons = {p: 40.0 * i + 1.0 for i, p in enumerate(PLANETS)}
+    table, grid = kakshya_table(av, lons), kakshya_grid(av, lons)
+    assert list(table["Planet"]) == ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]
+    assert table.loc[0, "Kakshya lord"] == "Saturn" and table.loc[1, "Kakshya lord"] == "Mars"  # 1 and 11 degrees
+    for i in range(7):
+        cells = [str(v) for v in grid.iloc[i, 2:]]
+        assert sum("●" in c for c in cells) == table.loc[i, "Bindus in sign"]
+        assert ("●" in next(c for c in cells if "[" in c)) == (table.loc[i, "Bindu"] == "Yes")
+
+
 def test_karakamsha(chart):
     jk = compute_karakamsha(chart["grahas"], chart["d1_placements"], chart["d9_placements"])
     assert jk["atmakaraka"] == "Mangala (Mars)"

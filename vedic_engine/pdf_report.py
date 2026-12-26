@@ -296,7 +296,7 @@ def complete_sections(chart: dict, lat: float, lon: float, birth_date: datetime.
     """(title, DataFrame) for every analysis tab that is a table, for the complete PDF."""
     import pandas as pd
 
-    from . import ashtakavarga as av_mod, ghatak, jaimini, kp, shadbala
+    from . import ashtakavarga as av_mod, ghatak, jaimini, kakshya_pinda, kp, shadbala
     from .friendship import friendship_tables
 
     grahas = chart["grahas"]
@@ -310,6 +310,12 @@ def complete_sections(chart: dict, lat: float, lon: float, birth_date: datetime.
     sections += [
         (f"Sarvashtakavarga by house (total {sum(av['sav'])})", av_mod.sav_by_house_table(av)),
         ("Bhinnashtakavarga - points of each planet in every sign", av_mod.bav_table(av)),
+    ]
+    sp = kakshya_pinda.shodhya_pinda(av)
+    sections += [
+        ("Shodhya Pinda", kakshya_pinda.pinda_table(sp)),
+        ("After Trikona Shodhana", kakshya_pinda.reduced_table(sp, "trikona")),
+        ("After Ekadhipatya Shodhana (final)", kakshya_pinda.reduced_table(sp, "reduced")),
     ]
     sb = shadbala.compute_shadbala(chart, lat, lon)
     sections += [
@@ -356,6 +362,7 @@ def complete_sections(chart: dict, lat: float, lon: float, birth_date: datetime.
         when = datetime.datetime.now(datetime.timezone.utc)
         tr = transit.calculate_transits(when, lagna_rasi, moon_rasi, ayanamsa_mode, node_mode)
         sections.append((f"Transit (Gochar) positions today - Saturn: {tr['saturn_status']}", tr["table"]))
+        sections.append(("Kakshya - planets in transit today", kakshya_pinda.kakshya_table(av, tr["lons"])))
     return sections
 
 

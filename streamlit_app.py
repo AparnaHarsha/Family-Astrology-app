@@ -73,6 +73,7 @@ from vedic_engine.ashtakavarga import (
     sav_by_house_table,
 )
 from vedic_engine.jaimini import compute_karakamsha, karaka_table
+from vedic_engine.kakshya_pinda import kakshya_grid, kakshya_table, pinda_table, reduced_table, shodhya_pinda
 from vedic_engine.friendship import friendship_tables
 from vedic_engine.jyotirlinga import cards_html as jyotirlinga_html
 from vedic_engine.kp import kp_table
@@ -960,7 +961,9 @@ if kundli:
             ]
         )
     with sec_ashtaka:
-        tab_ashtaka = st.container()
+        tab_ashtaka, tab_kakshya, tab_shodhya = st.tabs([
+            "🔢 " + T("tab_ashtaka"), "🪜 " + L("Kakshya"), "🧮 " + L("Shodhya Pinda"),
+        ])
     with sec_str:
         tab_yogas, tab_shadbala, tab_friend, tab_ghatak = st.tabs(
             [
@@ -1469,6 +1472,31 @@ if kundli:
             "Parashari Ashtakavarga (BPHS) from the Rashi (D-1) chart: Sun to Saturn and the Lagna give bindus. "
             "Totals: Sun 48, Moon 49, Mars 39, Mercury 54, Jupiter 56, Venus 52, Saturn 39, SAV 337."
         )
+
+    with tab_kakshya:
+        k_date = st.date_input(L("Transit date"), value=datetime.date.today(), key="kakshya_date")
+        if k_date == datetime.date.today():
+            k_when = datetime.datetime.now(datetime.timezone.utc)
+        else:
+            # Local noon in the birth time zone, as in the transit tab
+            k_when = datetime.datetime.combine(k_date, datetime.time(12, 0), tzinfo=chart["local_dt"].tzinfo)
+            k_when = k_when.astimezone(datetime.timezone.utc)
+        k_lons = calculate_transits(
+            k_when, lagna["rasi"], moon["rasi"], kundli["ayanamsa_mode"], kundli["node_mode"]
+        )["lons"]
+        st.caption(t_fmt("transit_caption", LANG, when=k_when.strftime("%Y-%m-%d %H:%M")))
+        show_html(section_header_html("Kakshya - planets in transit", "teal"))
+        show_html(html_table(kakshya_table(av, k_lons), "teal"))
+        show_html(html_table(kakshya_grid(av, k_lons), "sky", "The 8 Kakshyas of each planet's present sign"))
+        st.caption(T("kk_note"))
+
+    with tab_shodhya:
+        sp = shodhya_pinda(av)
+        show_html(section_header_html("Shodhya Pinda", "gold"))
+        show_html(html_table(pinda_table(sp), "gold"))
+        st.caption(T("sp_note"))
+        show_html(html_table(reduced_table(sp, "trikona"), "sky", "After Trikona Shodhana"))
+        show_html(html_table(reduced_table(sp, "reduced"), "mint", "After Ekadhipatya Shodhana (final)"))
 
     with tab_jaimini:
         jk = compute_karakamsha(chart["grahas"], chart["d1_placements"], chart["d9_placements"])
