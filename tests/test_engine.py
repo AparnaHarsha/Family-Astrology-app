@@ -458,6 +458,28 @@ def test_coordinates_typed_in_place_box():
     assert coords_from_text("Bagepalli, Karnataka") is None
 
 
+def test_hora_lagna(chart):
+    from vedic_engine.special_lagnas import hora_lagna_lon
+
+    # Santhanam's BPHS example: 12 ghatis 30 vighatis (5 hours) after sunrise, Sun at 132 -> Makara 12
+    assert abs(hora_lagna_lon(132.0, 5.0) - 282.0) < 1e-9
+    # 18 Jan 1980, 18:40, Bangalore: sunrise about 06:45, so nearly 12 signs from the Sun
+    hl = chart["special_lagnas"]["hora"]
+    sun = chart["grahas"]["Surya (Sun)"]["lon"]
+    assert 11.7 < ((hl["lon"] - sun) % 360) / 30 < 12.0
+    # Born before sunrise: counted from the previous day's sunrise
+    early = calculate_vedic_chart(
+        birth_date=datetime.date(1980, 1, 18), birth_time=datetime.time(5, 45), lat=LAT, lon=LON,
+        tz_name="Asia/Kolkata", ayanamsa_mode=swe.SIDM_LAHIRI, node_mode=swe.MEAN_NODE, utc_offset_hours=5.5)
+    gone = ((early["special_lagnas"]["hora"]["lon"] - early["grahas"]["Surya (Sun)"]["lon"]) % 360) / 30
+    assert 10.7 < gone < 11.2  # 23 hours = 23 signs = 11 signs past a full round
+    # No sunrise found (polar night): the other two are still shown
+    from vedic_engine.special_lagnas import special_lagnas
+
+    polar = special_lagnas(10.0, 100.0, None)
+    assert polar["hora"] is None and len(polar["table"]) == 2
+
+
 def test_sri_and_indu_lagna():
     from vedic_engine.special_lagnas import indu_lagna, sri_lagna_lon
 

@@ -425,7 +425,7 @@ def build_pdf(kind: str, name: str, details: dict, chart: dict, mangal_summary: 
            [24, 40, 28, 38, 12, 14, 30])
 
     sl = chart["special_lagnas"]["table"]
-    _heading(pdf, "Sri Lagna and Indu Lagna")
+    _heading(pdf, "Sri Lagna, Indu Lagna and Hora Lagna")
     _table(pdf, ["Lagna", "Sign", "Degree", "House"],
            [[r["Lagna"], r["Sign"], r["Degree"], str(r["House from Lagna"])] for _, r in sl.iterrows()],
            [40, 40, 40, 30])

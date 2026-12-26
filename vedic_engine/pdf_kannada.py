@@ -20,7 +20,8 @@ _EXACT = {
     "Navamsha (D-9)": "ನವಾಂಶ (D-9)",
     "Janma Panchang (at birth)": "ಜನ್ಮ ಪಂಚಾಂಗ",
     "Current Mahadasha": "ಈಗಿನ ಮಹಾದಶೆ",
-    "Sri Lagna and Indu Lagna": "ಶ್ರೀ ಲಗ್ನ ಮತ್ತು ಇಂದು ಲಗ್ನ",
+    "Sri Lagna, Indu Lagna and Hora Lagna": "ಶ್ರೀ ಲಗ್ನ, ಇಂದು ಲಗ್ನ ಮತ್ತು ಹೋರಾ ಲಗ್ನ",
+    "Hora Lagna": "ಹೋರಾ ಲಗ್ನ",
     "Sri Lagna": "ಶ್ರೀ ಲಗ್ನ",
     "Indu Lagna": "ಇಂದು ಲಗ್ನ",
     "Mangal (Kuja) Dosha": "ಕುಜ ದೋಷ (ಮಂಗಳ ದೋಷ)",
@@ -71,6 +72,8 @@ _PATTERNS = [(re.compile(p), r) for p, r in [
      r"ಚಂದ್ರ ತನ್ನ ನಕ್ಷತ್ರದಲ್ಲಿ \1% ಸಾಗಿದೆ, ಆದ್ದರಿಂದ ಲಗ್ನ + \2°"),
     (r"9th lords (\w+) \+ (\w+) = (\d+) kala; remainder (\d+) signs from the Moon",
      r"9ನೇ ಅಧಿಪತಿಗಳು \1 + \2 = \3 ಕಲಾ; ಚಂದ್ರನಿಂದ \4ನೇ ರಾಶಿ"),
+    (r"Sun at sunrise ([\d.]+)° \+ ([\d.]+) hours after sunrise \(30° per hour\)",
+     r"ಸೂರ್ಯೋದಯದಲ್ಲಿ ಸೂರ್ಯ \1° + ಸೂರ್ಯೋದಯದ ನಂತರ \2 ಗಂಟೆ (ಗಂಟೆಗೆ 30°)"),
     # yoga details
     (r" \((\w+) is (combust and debilitated|combust|debilitated), so the yoga is weakened\)",
      lambda m: f" ({m[1]} {_WEAK[m[2]]}, ಆದ್ದರಿಂದ ಯೋಗ ದುರ್ಬಲ)"),

@@ -16,6 +16,7 @@ from .swe_lock import with_swe_lock
 from .vargas import compute_shodashavarga
 from .yogas import detect_yogas
 from .bhava_aspects import bhava_aspect_table
+from .shadbala import _prev_event
 from .special_lagnas import special_lagnas
 
 swe.set_sid_mode(swe.SIDM_LAHIRI)
@@ -352,6 +353,10 @@ def calculate_vedic_chart(
     bhava_table = pd.DataFrame(bhava_rows)
     bhava_aspects = bhava_aspect_table(bhava_madhya, {k: v["lon"] for k, v in graha_map.items()})
 
+    # Last sunrise before birth: the Hora Lagna starts from the Sun's place at that moment
+    rise_jd = _prev_event(jd_ut, lat, lon, swe.CALC_RISE)
+    sunrise = (_calc_planet_lon_speed(rise_jd, swe.SUN)[0], (jd_ut - rise_jd) * 24.0) if rise_jd else None
+
     panchang = compute_panchang(
         jd_ut=jd_ut,
         sun_lon=graha_map["Surya (Sun)"]["lon"],
@@ -434,7 +439,7 @@ def calculate_vedic_chart(
         "varga_house_table": varga_house_table,
         "bhava_table": bhava_table,
         "bhava_aspects": bhava_aspects,
-        "special_lagnas": special_lagnas(lagna_lon, moon_lon),
+        "special_lagnas": special_lagnas(lagna_lon, moon_lon, sunrise),
         "bhava_madhya": bhava_madhya,
         "dst_hours": dst_hours,
         "dst_note": dst_note,

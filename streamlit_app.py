@@ -1003,6 +1003,8 @@ if kundli:
             _ov_items["Mangal Dosha"] = mangal_summary(_o_mangal, LANG)
             _ov_items["Sri Lagna"] = rasi_label(_o_sri, RASIS, LANG)
             _ov_items["Indu Lagna"] = rasi_label(_o_indu["rasi"], RASIS, LANG)
+            if chart["special_lagnas"]["hora"]:
+                _ov_items["Hora Lagna"] = rasi_label(chart["special_lagnas"]["hora"]["rasi"], RASIS, LANG)
             show_html(key_value_table(_ov_items, "gold"))
             show_html(section_header_html("🌗 Janma Panchang", "peach", "At the moment of birth"))
             show_html(key_value_table(chart["panchang"], "peach"))
@@ -1044,6 +1046,11 @@ if kundli:
                 _in = [L(k) for k, g in chart["grahas"].items() if varga_sign_index(g["lon"], 2) == _sign]
                 st.markdown(f"**{T(_label)}:** " + (", ".join(_in) or "—"))
             st.caption(T("hora_note"))
+            _hl = chart["special_lagnas"]["hora"]
+            if _hl:
+                st.markdown(f"**{T('hora_lagna')}:** {rasi_label(_hl['rasi'], RASIS, LANG)} {_hl['degree']} · "
+                            + t_fmt("hora_lagna_house", LANG, n=_hl["house"]))
+                st.caption(T("hora_lagna_note"))
 
         cap(
             "Rashi (D-1) places planets strictly by 30° sign. "
@@ -1210,7 +1217,7 @@ if kundli:
         show_html(html_table(chart["bhava_table"], "mint"))
         show_html(section_header_html("📐 Bhava Madhya aspects", "mint", "CN conjunction, OP opposition, TR trine, SQ square, SX sextile, SS semi-sextile, NN novile, SSQ semi-square, QI quintile, QC quincunx. Weight 1.00 = exact."))
         show_html(html_table(chart["bhava_aspects"], "mint"))
-        show_html(section_header_html("🌟 Sri Lagna & Indu Lagna", "gold"))
+        show_html(section_header_html("🌟 Sri Lagna, Indu Lagna & Hora Lagna", "gold"))
         show_html(html_table(chart["special_lagnas"]["table"], "gold"))
         cap(
             "**Sri Lagna** is a special ascendant for prosperity and status. Take how far the Moon has travelled "
@@ -1221,7 +1228,9 @@ if kundli:
             "counted from the Lagna and from the Moon, divide by 12, and count the remainder from the Moon's sign "
             "(the Moon's sign is 1). Planets in or aspecting this sign, and its lord, point to the sources and "
             "strength of income.\n\n"
-            "Both are read together with the ordinary Lagna and the 2nd and 11th houses, not on their own."
+            "**Hora Lagna** is a special ascendant for wealth. It starts from the Sun's place at sunrise and moves "
+            "one sign every hour (2.5 ghatis) until birth. A birth before sunrise counts from the previous sunrise.\n\n"
+            "All three are read together with the ordinary Lagna and the 2nd and 11th houses, not on their own."
         )
 
     with tab_vargas:
