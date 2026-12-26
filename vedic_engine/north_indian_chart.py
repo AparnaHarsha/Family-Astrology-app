@@ -132,12 +132,12 @@ def build_north_indian_html(
 
     om_html = '<span style="font-family:serif;font-size:22px;color:#c2410c;margin-right:6px;">ॐ</span>' if om else ""
     title = (
-        f'<div style="background:{th.get("center_bg", th["center"])};color:{th["center_fg"]};font-weight:700;font-family:sans-serif;'
+        f'<div style="background:{th.get("center_bg", th["center"])};color:{th["center_fg"]};font-weight:700;font-family:FvaKannada,sans-serif;'
         f'text-align:center;padding:6px 8px;">{om_html}{html.escape(_L(chart_title))}'
         f'<span style="font-size:12px;font-weight:400;"> · {html.escape(_t("grid_north", lang))}</span></div>'
     )
     svg = (
-        f'<svg viewBox="0 0 {S} {S}" width="100%" style="display:block;font-family:sans-serif;" '
+        f'<svg viewBox="0 0 {S} {S}" width="100%" style="display:block;font-family:FvaKannada,sans-serif;" '
         f'xmlns="http://www.w3.org/2000/svg">{"".join(parts)}</svg>'
     )
     return (

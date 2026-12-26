@@ -25,7 +25,7 @@ ACCENT = (194, 65, 12)
 SOFT = (248, 233, 210)
 GRID = (150, 120, 90)
 PDF_LANGS = ("en", "kn")
-FONT_DIR = Path(__file__).parent / "fonts"
+FONT_DIR = Path(__file__).parent.parent / "static"  # also served to the browser, see app_style.py
 _FIX = {"★": "*", "☆": "-", "′": "'", "″": '"', "—": "-", "–": "-", "→": "->", "’": "'", "“": '"', "”": '"', "•": "-", "↑": "^", "↓": "v", "›": ">"}
 
 

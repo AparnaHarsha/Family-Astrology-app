@@ -89,5 +89,5 @@ def cards_html(moon_rasi: str, lagna_rasi: str, lang: str = "en") -> str:
         )
     return (
         '<div class="fva-jyotirlinga" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));'
-        f'gap:8px;font-family:sans-serif;margin:6px 0 8px;">{"".join(cards)}</div>'
+        f'gap:8px;font-family:FvaKannada,sans-serif;margin:6px 0 8px;">{"".join(cards)}</div>'
     )

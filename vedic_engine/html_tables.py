@@ -46,7 +46,7 @@ def section_header_html(title: str, theme: str = "cream", subtitle: str = "") ->
     sub = f'<div style="font-size:12px;font-weight:400;opacity:.9;">{_esc(subtitle)}</div>' if subtitle else ""
     return (
         f'<div style="background:linear-gradient(90deg,{t["header"]},{t["header"]}cc);color:#fff;'
-        f'padding:8px 14px;border-radius:10px;margin:14px 0 8px;font-family:sans-serif;'
+        f'padding:8px 14px;border-radius:10px;margin:14px 0 8px;font-family:FvaKannada,sans-serif;'
         f'font-weight:700;font-size:16px;">{_esc(title)}{sub}</div>'
     )
 
@@ -76,7 +76,7 @@ def html_table(df, theme: str = "cream", title: str = "", first_col_bold: bool =
     )
     return (
         f'<div style="border:1px solid {t["line"]};border-radius:10px;overflow:hidden;margin:6px 0 16px;'
-        f'background:{t["bg"]};font-family:sans-serif;">{title_html}'
+        f'background:{t["bg"]};font-family:FvaKannada,sans-serif;">{title_html}'
         f'<div style="overflow-x:auto;"><table style="border-collapse:collapse;width:100%;font-size:13.5px;color:#2b2b2b;">'
         f'<thead><tr style="background:{t["header"]};color:#fff;">{head}</tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table></div></div>'
@@ -117,7 +117,7 @@ def status_cards_html(lists: dict) -> str:
         )
     return (
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;'
-        f'font-family:sans-serif;margin:6px 0 14px;">{"".join(cards)}</div>'
+        f'font-family:FvaKannada,sans-serif;margin:6px 0 14px;">{"".join(cards)}</div>'
     )
 
 
@@ -142,5 +142,5 @@ def strength_bars_html(items, theme: str = "peach", title: str = "", unit: str =
     )
     return (
         f'<div style="border:1px solid {t["line"]};border-radius:12px;padding:12px 14px;margin:6px 0 16px;'
-        f'background:{t["bg"]};font-family:sans-serif;">{head}{"".join(rows)}</div>'
+        f'background:{t["bg"]};font-family:FvaKannada,sans-serif;">{head}{"".join(rows)}</div>'
     )

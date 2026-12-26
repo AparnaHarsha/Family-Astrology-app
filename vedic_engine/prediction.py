@@ -655,7 +655,7 @@ def _card(icon: str, title: str, n: int, text: str, reasons: list, lang: str, bi
     size = "17px" if big else "15px"
     return (
         f'<div style="background:{bg};border:1px solid {edge};border-left:6px solid {fg};border-radius:12px;'
-        f'padding:10px 12px;font-family:sans-serif;{"grid-column:1/-1;" if big else ""}">'
+        f'padding:10px 12px;font-family:FvaKannada,sans-serif;{"grid-column:1/-1;" if big else ""}">'
         f'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">'
         f'<span style="font-weight:700;font-size:{size};color:#4A1626;">{icon} {html.escape(title)}</span>'
         f'<span style="color:{fg};font-weight:700;white-space:nowrap;">{star_text(n)} '

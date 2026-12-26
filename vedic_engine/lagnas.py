@@ -284,7 +284,7 @@ def info(key: str, lang: str = "en") -> tuple[str, str, str]:
 
 def lagna_card(key: str, lang: str, sign: str = "", degree: str = "", where: str = "") -> str:
     name, shows, how = (html.escape(x) for x in info(key, lang))
-    place = f'<div style="font-size:12.5px;color:#7a5a3a;">{html.escape(where)}</div>' if where else ""
+    place = f'<div style="font-size:14px;color:#6b4a2a;">{html.escape(where)}</div>' if where else ""
     value = ""
     if sign:
         value = (f'<div style="font-size:17px;font-weight:700;color:#3b2a1a;">{html.escape(sign)}'
@@ -292,10 +292,10 @@ def lagna_card(key: str, lang: str, sign: str = "", degree: str = "", where: str
                  + "</div>")
     return (
         '<div style="background:#fffaf0;border:1px solid #e8d9bf;border-left:4px solid #c2410c;border-radius:10px;'
-        'padding:9px 12px;font-family:sans-serif;">'
-        f'<div style="font-weight:700;color:#7b1e3a;font-size:14px;">{name}</div>{value}{place}'
-        f'<div style="font-size:13.5px;color:#2b2b2b;margin-top:4px;">{shows}</div>'
-        f'<div style="font-size:12px;color:#6b5a48;margin-top:3px;">{how}</div></div>'
+        'padding:9px 12px;font-family:FvaKannada,sans-serif;">'
+        f'<div style="font-weight:700;color:#7b1e3a;font-size:18px;line-height:1.5;">{name}</div>{value}{place}'
+        f'<div style="font-size:15px;color:#2b2b2b;margin-top:4px;">{shows}</div>'
+        f'<div style="font-size:14px;color:#54453a;margin-top:3px;">{how}</div></div>'
     )
 
 

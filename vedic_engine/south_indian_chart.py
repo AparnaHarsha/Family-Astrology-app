@@ -51,7 +51,7 @@ def build_status_legend_html() -> str:
     )
     return (
         '<div style="background:#fde8d7;border-radius:8px;padding:8px 12px;margin:6px 0 10px;'
-        'font-family:sans-serif;font-size:14px;color:#5a2d0c;font-weight:600;'
+        'font-family:FvaKannada,sans-serif;font-size:14px;color:#5a2d0c;font-weight:600;'
         f'display:flex;flex-wrap:wrap;">{spans}</div>'
     )
 
@@ -83,7 +83,7 @@ def build_degree_grid_html(lagna: dict, grahas: dict, outer_planets: dict, graha
         )
     return (
         '<div class="fva-degree-strip" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:4px;'
-        f'font-family:sans-serif;font-size:14px;margin:4px 0 10px;">{"".join(cells)}</div>'
+        f'font-family:FvaKannada,sans-serif;font-size:14px;margin:4px 0 10px;">{"".join(cells)}</div>'
     )
 
 
@@ -103,12 +103,12 @@ def build_south_indian_html(
     th = CHART_THEMES.get(theme, CHART_THEMES["cream"])
     cell_style = (
         f"border: 1px solid {th['border']}; width: 25%; height: 96px; "
-        "vertical-align: top; padding: 6px; font-family: sans-serif; "
+        "vertical-align: top; padding: 6px; font-family: FvaKannada,sans-serif; "
         f"background: {th.get('cell_bg', th['cell'])};"
     )
     center_style = (
         f"border: 1px solid {th['border']}; background: {th.get('center_bg', th['center'])}; "
-        "text-align: center; vertical-align: middle; font-family: sans-serif; "
+        "text-align: center; vertical-align: middle; font-family: FvaKannada,sans-serif; "
         f"color: {th['center_fg']}; font-weight: 600;"
     )
 

@@ -2,6 +2,17 @@
 
 APP_CSS = """
 <style>
+/* The same clear Kannada letters on every device: Windows draws the vowel sign in words like ಭೃಗು too small.
+   Only Kannada letters use this font. */
+@font-face { font-family: FvaKannada; font-weight: 400; font-display: swap;
+  src: url("app/static/NotoSansKannada-Regular.ttf") format("truetype"); unicode-range: U+0C80-0CFF, U+200C-200D; }
+@font-face { font-family: FvaKannada; font-weight: 600 700; font-display: swap;
+  src: url("app/static/NotoSansKannada-Bold.ttf") format("truetype"); unicode-range: U+0C80-0CFF, U+200C-200D; }
+.stApp, .stApp [data-testid="stMarkdownContainer"], .stApp [data-testid="stMarkdownContainer"] :is(h1, h2, h3, h4),
+.stApp [data-testid="stCaptionContainer"], .stApp button, .stApp input, .stApp label, .stApp summary,
+.stApp [data-baseweb="select"], [data-baseweb="popover"], [data-baseweb="popover"] li {
+  font-family: FvaKannada, "Source Sans", "Source Sans Pro", sans-serif;
+}
 .stApp {
   background:
     radial-gradient(circle at 8% 0%, rgba(234,138,40,0.10) 0, transparent 38%),

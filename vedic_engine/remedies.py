@@ -257,7 +257,7 @@ def ishta_card(grahas: dict, lang: str = "en") -> str:
     deity, mantra = ishta_devata(grahas, lang)
     return (
         '<div class="fva-ishta" style="background:#fffbea;border:1px solid #ecdc9f;border-left:5px solid #9a7b1c;'
-        'border-radius:10px;padding:10px 14px;margin:6px 0 8px;font-family:sans-serif;">'
+        'border-radius:10px;padding:10px 14px;margin:6px 0 8px;font-family:FvaKannada,sans-serif;">'
         f'<div style="font-size:12.5px;color:#7a6118;">{html.escape(t("id_label", lang))}</div>'
         f'<div style="font-size:19px;font-weight:700;color:#9a7b1c;margin:2px 0;">{html.escape(deity)}</div>'
         f'<div style="font-size:14px;color:#3b2a1a;">📿 {html.escape(mantra)}</div></div>'
@@ -268,7 +268,7 @@ def remedies_html(doshas: list, lang: str = "en") -> str:
     """One card per planet; text wraps, so nothing needs sideways scrolling on a phone."""
     if not doshas:
         return (f'<div class="fva-remedies" style="background:#f2fbf6;border:1px solid #c7e6d5;border-radius:10px;padding:10px 14px;'
-                f'font-family:sans-serif;color:#1f5c42;">✅ {html.escape(t("rm_none", lang))}</div>')
+                f'font-family:FvaKannada,sans-serif;color:#1f5c42;">✅ {html.escape(t("rm_none", lang))}</div>')
     cards = []
     _, *labels = headers(lang)
     for why, *texts in remedy_rows(doshas, lang):
@@ -282,4 +282,4 @@ def remedies_html(doshas: list, lang: str = "en") -> str:
             f'{html.escape(why)}</div>{lines}</div>'
         )
     return ('<div class="fva-remedies" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;'
-            f'font-family:sans-serif;margin:6px 0 8px;">{"".join(cards)}</div>')
+            f'font-family:FvaKannada,sans-serif;margin:6px 0 8px;">{"".join(cards)}</div>')
