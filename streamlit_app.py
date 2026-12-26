@@ -254,8 +254,9 @@ def kundli_file_bytes(kundli: dict) -> bytes:
     return json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
 
 
-# Starting values of the birth-details boxes (kept here, not in the widgets, so a restored
-# or loaded kundli can fill the boxes without Streamlit warnings)
+# Starting values of the birth-details boxes, so a restored or loaded kundli can fill them.
+# The widgets repeat the same values: when a page load is interrupted by a quick rerun, the browser
+# shows the widget's own value, which would otherwise be year 1800, no city and the current time.
 for _k, _v in (("f_time", datetime.time(12, 0)), ("f_seconds", 0), ("f_city", DEFAULT_CITY),
                ("f_utc_offset", 5.5), ("f_manual_coords", True)):
     st.session_state.setdefault(_k, _v)
@@ -327,14 +328,37 @@ def leave_kept_copy() -> None:
         ss.pop(k, None)
 
 
+def open_uploaded() -> None:
+    """Open the chosen kundli file at once (runs before the page redraws)."""
+    ss = st.session_state
+    n = ss.get("upload_n", 0)
+    uploaded = ss.get(f"kundli_upload_{n}")
+    if uploaded is None:
+        return
+    ss.upload_n = n + 1  # a fresh, empty upload box next time
+    try:
+        data = read_kundli_file(uploaded.getvalue())
+        opened = build_kundli(dict(data["inputs"])) if data else None
+        if opened:
+            fill_form(data["inputs"])
+    except Exception:
+        opened = None
+    if not opened:
+        ss.pin_msg = ("error", "not_ours", {})
+        return
+    # Only now replace the kundli on screen; the file must not overwrite the PIN-kept copy
+    leave_kept_copy()
+    ss.kundli = opened
+    ss.gen_count = ss.get("gen_count", 0) + 1
+
+
 def start_new_kundli() -> None:
     """Close the kundli on screen and empty the birth-details boxes for the next person."""
     ss = st.session_state
     leave_kept_copy()
     for k in ("kundli", "restored_on", "pdf_cache", "coords_msg", "coords_error",
               "birth_year", "birth_month", "birth_day", "f_time", "f_seconds", "f_city", "f_lat", "f_lon",
-              "coords_city", "coords_lat", "coords_lon", "f_manual_coords", "f_manual_tz", "f_utc_offset", "f_dst",
-              "kundli_upload"):
+              "coords_city", "coords_lat", "coords_lon", "f_manual_coords", "f_manual_tz", "f_utc_offset", "f_dst"):
         ss.pop(k, None)
     ss.f_name = ss.f_pincode = ""
     ss.f_gender = None
@@ -478,26 +502,9 @@ if (not has_kundli and not st.session_state.get("store_key")
 o1, o2, _o3 = st.columns([1, 1, 2])
 with o1:
     with st.popover(T("open_saved"), use_container_width=True):
-        uploaded = st.file_uploader(T("choose_file"), type=["pdf", "json"], key="kundli_upload")
+        st.file_uploader(T("choose_file"), type=["pdf", "json"], on_change=open_uploaded,
+                         key=f"kundli_upload_{st.session_state.get('upload_n', 0)}")
         st.caption(T("find_file"))
-        _loaded = False
-        if uploaded is not None and st.button(T("load_btn"), type="primary"):
-            try:
-                data = read_kundli_file(uploaded.getvalue())
-                if data:
-                    _opened = build_kundli(dict(data["inputs"]))
-                    fill_form(data["inputs"])
-                    # Only now replace the kundli on screen; the file must not overwrite the PIN-kept copy
-                    leave_kept_copy()
-                    st.session_state.kundli = _opened
-                    _loaded = True
-                else:
-                    st.error(T("not_ours"))
-            except Exception as exc:
-                st.error(f"Could not load this file: {exc}")
-        if _loaded:
-            st.session_state.gen_count = st.session_state.get("gen_count", 0) + 1
-            st.rerun()
 with o2:
     if has_kundli:
         _k = st.session_state.kundli
@@ -592,6 +599,7 @@ with details_box.form("birth_details_form"):
             min_value=MIN_YEAR,
             max_value=MAX_YEAR,
             step=1,
+            value=1990,
             key="birth_year",
         )
     with d_col2:
@@ -616,6 +624,7 @@ with details_box.form("birth_details_form"):
         birth_time_hm = st.time_input(
             T("time"),
             step=datetime.timedelta(minutes=1),
+            value=datetime.time(12, 0),
             key="f_time",
         )
     with t_col2:
@@ -631,6 +640,7 @@ with details_box.form("birth_details_form"):
     birth_city = st.text_input(
         T("city"),
         placeholder="e.g., Bengaluru, India",
+        value=DEFAULT_CITY,
         key="f_city",
     )
     birth_pincode = st.text_input(T("pincode"), value="", max_chars=10, key="f_pincode")
@@ -666,18 +676,19 @@ with details_box.form("birth_details_form"):
                 min_value=-12.0,
                 max_value=14.0,
                 step=0.25,
+                value=5.5,
                 key="f_utc_offset",
             )
         with o_col2:
-            use_manual_coords = st.checkbox(T("manual_coords"), key="f_manual_coords")
+            use_manual_coords = st.checkbox(T("manual_coords"), value=True, key="f_manual_coords")
             c_lat, c_lon = st.columns(2)
             with c_lat:
                 manual_lat_text = st.text_input(
-                    T("lat"), help="Degrees-minutes (13N06) or decimal (13.1)", key="f_lat"
+                    T("lat"), help="Degrees-minutes (13N06) or decimal (13.1)", value=DEFAULT_LAT, key="f_lat"
                 )
             with c_lon:
                 manual_lon_text = st.text_input(
-                    T("lon"), help="Degrees-minutes (77E13) or decimal (77.2167)", key="f_lon"
+                    T("lon"), help="Degrees-minutes (77E13) or decimal (77.2167)", value=DEFAULT_LON, key="f_lon"
                 )
 
     st.form_submit_button(T("find_coords"), on_click=fill_coords_from_city, kwargs={"force": True})

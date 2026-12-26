@@ -4,3 +4,7 @@ primaryColor = "#C2410C"
 backgroundColor = "#FFF8EE"
 secondaryBackgroundColor = "#F8E9D2"
 textColor = "#3B2A1A"
+
+[global]
+# The birth-details boxes have the same starting value in the widget and in the session, on purpose
+disableWidgetStateDuplicationWarning = true
