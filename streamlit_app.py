@@ -8,6 +8,7 @@ import re
 import sys
 
 import pandas as pd
+import pytz
 import streamlit as st
 
 # Streamlit Cloud reruns this script after a git push but can keep old copies of
@@ -75,6 +76,7 @@ from vedic_engine.jaimini import compute_karakamsha, karaka_table
 from vedic_engine.friendship import friendship_tables
 from vedic_engine.jyotirlinga import cards_html as jyotirlinga_html
 from vedic_engine.kp import kp_table
+from vedic_engine.lagnas import GROUPS, cards_html as lagna_cards_html, group_html, lagna_at, lagna_card, natal_lagnas
 from vedic_engine.kundli_file import FILE_APP, add_to_pdf, file_name, read_kundli_file
 from vedic_engine.pdf_report import Raw, age_text_en, build_pdf, complete_sections
 from vedic_engine.mangal import detail_items as mangal_items, mangal_dosha, summary_text as mangal_summary
@@ -940,9 +942,10 @@ if kundli:
         ]
     )
     with sec_charts:
-        tab_charts, tab_vargas, tab_bhava, tab_planets = st.tabs(
+        tab_charts, tab_lagnas, tab_vargas, tab_bhava, tab_planets = st.tabs(
             [
                 "🪷 " + T("tab_charts"),
+                "🌅 " + T("tab_lagnas"),
                 "🔢 " + T("tab_vargas"),
                 "🏠 " + T("tab_bhava"),
                 "🪐 " + T("tab_planets"),
@@ -1232,6 +1235,49 @@ if kundli:
             "one sign every hour (2.5 ghatis) until birth. A birth before sunrise counts from the previous sunrise.\n\n"
             "All three are read together with the ordinary Lagna and the 2nd and 11th houses, not on their own."
         )
+
+    with tab_lagnas:
+        st.caption(T("lg_note"))
+        _lagnas = natal_lagnas(chart)
+        for (_grp, _keys), _theme in zip(GROUPS, ("gold", "peach", "rose", "lavender")):
+            show_html(section_header_html(T(_grp), _theme))
+            show_html(group_html(_lagnas, _keys, LANG))
+
+        # Prashna and Muhurta: the sign rising at a chosen place and moment. The keys change with each
+        # kundli, so one person's place is not shown to the next.
+        show_html(section_header_html("🕉️ " + T("lg_moment"), "teal", T("lg_moment_note")))
+        _lg_n = st.session_state.get("gen_count", 0)
+        _home = clean_address(inputs.get("address") or inputs.get("city_query") or "", inputs.get("pincode") or "")
+        _lg_place = st.text_input(T("lg_place"), value=_home, key=f"lg_place_{_lg_n}").strip()
+        if _lg_place == _home:
+            _lg_loc = {"lat": float(inputs["lat"]), "lon": float(inputs["lon"])}
+        else:
+            try:
+                _lg_loc = cached_location(_lg_place) if _lg_place else None
+            except Exception:
+                _lg_loc = None
+        _lg_tz = timezone_for(_lg_loc["lat"], _lg_loc["lon"]) if _lg_loc else None
+
+        def _moment_card(key: str, when: datetime.datetime | None) -> str:
+            if when is None:
+                return lagna_card(key, LANG)
+            lon_now = lagna_at(when, _lg_loc["lat"], _lg_loc["lon"], kundli["ayanamsa_mode"])
+            return lagna_card(key, LANG, rasi_label(RASIS[int(lon_now // 30) % 12], RASIS, LANG),
+                              format_dms(lon_now % 30), f"{when:%d-%m-%Y %H:%M} · {_lg_place}")
+
+        if not _lg_tz:
+            st.error(T("lg_no_place"))
+        else:
+            _zone = pytz.timezone(_lg_tz)
+            if st.button(T("lg_ask"), key="lg_ask", type="primary"):
+                st.session_state["prashna_at"] = (_lg_n, _lg_place, datetime.datetime.now(datetime.timezone.utc))
+            _asked = st.session_state.get("prashna_at")
+            _asked = _asked[2].astimezone(_zone) if _asked and _asked[:2] == (_lg_n, _lg_place) else None
+            _mc1, _mc2 = st.columns(2)
+            _m_date = _mc1.date_input(T("lg_date"), value=None, format="DD/MM/YYYY", key=f"lg_date_{_lg_n}")
+            _m_time = _mc2.time_input(T("lg_time"), value=None, step=datetime.timedelta(minutes=1), key=f"lg_time_{_lg_n}")
+            _start = _zone.localize(datetime.datetime.combine(_m_date, _m_time)) if _m_date and _m_time else None
+            show_html(lagna_cards_html([_moment_card("prashna", _asked), _moment_card("muhurta", _start)]))
 
     with tab_vargas:
         labels = [f"{code} — {nm}" for code, nm, _ in SHODASHAVARGA]

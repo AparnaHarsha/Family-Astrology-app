@@ -767,3 +767,40 @@ def test_pdf_can_be_opened_again():
     assert read_kundli_file(json.dumps({"app": FILE_APP, "inputs": inputs}).encode())["inputs"] == inputs
     for bad in (plain, b"", b"hello", b"[]", b'{"app": "other", "inputs": {}}', b"%PDF-1.4 %FVA-KUNDLI:"):
         assert read_kundli_file(bad) is None
+
+
+def test_arudha_varnada_and_points():
+    from vedic_engine.lagnas import arudha, bhrigu_bindu_lon, pranapada_lon, varnada
+
+    # Mesha house: lord in the 3rd -> 5th; own sign or 7th -> 10th; 4th or 10th -> 4th
+    assert [arudha(0, s) for s in (2, 0, 6, 3, 9)] == [4, 9, 9, 3, 3]
+    # Published example: Lagna Karka, Hora Lagna Meena -> Mithuna
+    assert varnada(3, 11) == 2
+    assert varnada(4, 0) == 5  # Simha 5 + Mesha 1 = 6, from Mesha: Kanya
+    assert {varnada(a, b) for a in range(12) for b in range(12)} == set(range(12))
+    # Sun at Mesha 15 (movable), 85 vighatis (34 minutes) after sunrise -> Tula 5
+    assert abs(pranapada_lon(15.0, 34 / 60) - 185.0) < 1e-6
+    assert abs(pranapada_lon(45.0, 0) - 285.0) < 1e-6 and abs(pranapada_lon(75.0, 0) - 195.0) < 1e-6
+    assert bhrigu_bindu_lon(350.0, 10.0) == 0.0 and bhrigu_bindu_lon(10.0, 350.0) == 180.0
+
+
+def test_all_32_lagnas(chart):
+    from vedic_engine.lagnas import GROUPS, INFO, lagna_at, natal_lagnas
+
+    assert len(INFO) == 32 and sum(len(k) for _, k in GROUPS) == 30
+    assert all(len(part) == 5 and all(part) for v in INFO.values() for part in v)
+    got = natal_lagnas(chart)
+    assert set(got) == set(INFO) - {"prashna", "muhurta"}
+    assert got["janma"]["rasi"] == "Karka" and got["janma"]["house"] == 1
+    assert got["chandra"]["rasi"] == got["surya"]["rasi"] == "Makara" and got["chandra"]["house"] == 7
+    assert got["paka"] == got["chandra"]  # Karka is ruled by the Moon
+    assert got["a1"]["rasi"] == "Mesha"  # Moon in the 7th from Karka: the 10th from Karka
+    assert got["karakamsha"]["rasi"] == got["swamsha"]["rasi"] == "Tula"
+    hl = chart["special_lagnas"]["hora"]
+    assert got["hora"]["rasi"] == hl["rasi"] and got["hora"]["degree"] == hl["degree"]
+    assert got["dashamsha"]["rasi"] == chart["varga_charts"]["D-10"]["lagna_rasi"]
+    # The Lagna of a moment agrees with the birth chart's own Lagna
+    assert abs(lagna_at(chart["local_dt"], LAT, LON, swe.SIDM_LAHIRI) - chart["lagna"]["lon"]) < 1e-6
+    # No sunrise: the six that need it are left out
+    polar = natal_lagnas({**chart, "special_lagnas": {**chart["special_lagnas"], "sunrise": None}})
+    assert set(got) - set(polar) == {"bhava", "hora", "ghati", "vighati", "pranapada", "varnada"}

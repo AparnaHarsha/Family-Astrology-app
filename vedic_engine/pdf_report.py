@@ -16,6 +16,7 @@ from .constants import GRAHA_SHORT, RASIS, SOUTH_INDIAN_GRID
 from .i18n import graha_label, rasi_label, t
 from .i18n_render import month_label
 from .jyotirlinga import suggestions, temple_for
+from .lagnas import pdf_rows as lagna_rows
 from .pdf_kannada import to_kannada
 from .remedies import headers as remedy_headers, ishta_devata
 
@@ -432,6 +433,13 @@ def build_pdf(kind: str, name: str, details: dict, chart: dict, mangal_summary: 
     pdf.ln(1)
     for _, r in sl.iterrows():
         _paragraph(pdf, f"{pdf.txt(r['Lagna'])}: {pdf.txt(r['How'])}", "I", 7.5)
+
+    _heading(pdf, t("lg_special", pdf.lang) + " - " + t("lg_arudha", pdf.lang))
+    _table(pdf, [Raw("Lagna") if pdf.lang == "en" else "Lagna", "Sign", "Degree", "House", t("lg_shows", pdf.lang)],
+           [[Raw(name), sign, degree, house, Raw(shows)] for name, sign, degree, house, shows in lagna_rows(chart, pdf.lang)],
+           [38, 26, 22, 14, 86])
+    pdf.ln(1)
+    _paragraph(pdf, Raw(t("lg_note", pdf.lang)), "I", 7)
 
     _heading(pdf, "Mangal (Kuja) Dosha")
     _paragraph(pdf, mangal_summary, "B", 9)

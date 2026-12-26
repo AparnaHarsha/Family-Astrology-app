@@ -76,4 +76,4 @@ def special_lagnas(lagna_lon: float, moon_lon: float, sunrise: tuple[float, floa
         hora = {"lon": lon, "rasi": rasi, "degree": _dms(lon % 30), "house": house(rasi)}
         rows.append({"Lagna": "Hora Lagna", "Sign": rasi, "Degree": hora["degree"], "House from Lagna": hora["house"],
                      "How": f"Sun at sunrise {sunrise[0]:.2f}° + {sunrise[1]:.2f} hours after sunrise (30° per hour)"})
-    return {"sri_lon": sri, "indu": indu, "hora": hora, "table": pd.DataFrame(rows)}
+    return {"sri_lon": sri, "indu": indu, "hora": hora, "sunrise": sunrise, "table": pd.DataFrame(rows)}

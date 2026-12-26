@@ -46,6 +46,15 @@ def test_app_generates_and_renders_all_tabs():
     hora = [m.value for m in at.markdown if m.value.startswith(("**☀️ Sun's Hora", "**🌙 Moon's Hora"))]
     assert len(hora) == 2 and all(sum(g in h for h in hora) == 1 for g in chart["grahas"])
     assert any(m.value.startswith("**🌅 Hora Lagna:**") for m in at.markdown)
+    # 32 Lagnas: 30 from the birth chart, then Prashna and Muhurta for a chosen moment
+    assert sum(m.value.count("border-left:4px solid #c2410c") for m in at.markdown if "fva-lagnas" in m.value) == 32
+    at = at.button(key="lg_ask").click().run()
+    at.date_input[-1 if "lg_date" in str(at.date_input[-1].key) else 0].set_value(datetime.date(2027, 1, 14))
+    next(w for w in at.time_input if "lg_time" in str(w.key)).set_value(datetime.time(9, 30))
+    at = at.run()
+    assert not at.exception, at.exception
+    moment = next(m.value for m in at.markdown if "Muhurta Lagna" in m.value and "fva-lagnas" in m.value)
+    assert "14-01-2027 09:30" in moment and moment.count("font-size:17px") == 2
     # Jyotirlinga: Moon in Makara, Lagna Karka
     temple = next(m.value for m in at.markdown if "fva-jyotirlinga" in m.value)
     assert temple.index("Bhimashankar") < temple.index("Omkareshwar")
