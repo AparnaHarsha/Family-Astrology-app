@@ -264,6 +264,7 @@ for _k, _v in (("f_time", datetime.time(12, 0)), ("f_seconds", 0), ("f_city", DE
 def fill_form(inp: dict) -> None:
     """Put a kundli's birth details back into the boxes, so changing them starts from there."""
     ss = st.session_state
+    utc_offset = float(inp.get("utc_offset_hours") or 0) if inp.get("use_manual_tz") else 5.5
     d = datetime.date.fromisoformat(inp["birth_date"])
     tm = datetime.time.fromisoformat(inp["birth_time"])
     name = inp.get("name") or ""
@@ -285,7 +286,7 @@ def fill_form(inp: dict) -> None:
     if inp.get("dst") in ("auto", "yes", "no"):
         ss.f_dst = inp["dst"]
     ss.f_manual_tz = bool(inp.get("use_manual_tz"))
-    ss.f_utc_offset = float(inp.get("utc_offset_hours", 5.5))
+    ss.f_utc_offset = utc_offset
 
 
 # Keep the last kundli on this device, locked with the person's PIN (see browser_store.py).
@@ -317,13 +318,20 @@ def forget_saved() -> None:
         ss.pop(k, None)
 
 
+def leave_kept_copy() -> None:
+    """Stop updating the copy kept on this device. It stays as it is, and its PIN opens it again."""
+    ss = st.session_state
+    if ss.get("store_key") and ss.get("store_blob"):
+        ss.stored_at_open = ss.store_blob
+    for k in ("store_key", "store_plain", "store_blob"):
+        ss.pop(k, None)
+
+
 def start_new_kundli() -> None:
     """Close the kundli on screen and empty the birth-details boxes for the next person."""
     ss = st.session_state
-    if ss.get("store_key") and ss.get("store_blob"):
-        # The copy kept on this device stays as it is; its PIN opens it again
-        ss.stored_at_open = ss.store_blob
-    for k in ("kundli", "restored_on", "store_key", "store_plain", "store_blob", "pdf_cache", "coords_msg", "coords_error",
+    leave_kept_copy()
+    for k in ("kundli", "restored_on", "pdf_cache", "coords_msg", "coords_error",
               "birth_year", "birth_month", "birth_day", "f_time", "f_seconds", "f_city", "f_lat", "f_lon",
               "coords_city", "coords_lat", "coords_lon", "f_manual_coords", "f_manual_tz", "f_utc_offset", "f_dst",
               "kundli_upload"):
@@ -477,8 +485,11 @@ with o1:
             try:
                 data = read_kundli_file(uploaded.getvalue())
                 if data:
-                    st.session_state.kundli = build_kundli(dict(data["inputs"]))
+                    _opened = build_kundli(dict(data["inputs"]))
                     fill_form(data["inputs"])
+                    # Only now replace the kundli on screen; the file must not overwrite the PIN-kept copy
+                    leave_kept_copy()
+                    st.session_state.kundli = _opened
                     _loaded = True
                 else:
                     st.error(T("not_ours"))
@@ -493,7 +504,7 @@ with o2:
         st.download_button(
             T("save_short"),
             data=kundli_file_bytes(_k),
-            file_name=file_name(_k["display_name"], "Saved", "json"),
+            file_name=file_name(_k["display_name"], _k["inputs"]["birth_date"], "Saved", "json"),
             mime="application/json",
             help=T("save_help"),
             use_container_width=True,
@@ -859,7 +870,7 @@ if kundli:
             "Date of Birth": inputs["birth_date"],
             "Time of Birth": inputs["birth_time"],
             "Age": (age_text_en if _pd_lang == "en" else age_text)(datetime.date.fromisoformat(inputs["birth_date"]), datetime.date.today()),
-            "Place": Raw(clean_address(inputs.get("address") or inputs.get("city_query") or "") or "-"),
+            "Place": Raw(clean_address(inputs.get("address") or inputs.get("city_query") or "", inputs.get("pincode") or "") or "-"),
             "Latitude": format_coordinate(float(inputs["lat"]), True),
             "Longitude": format_coordinate(float(inputs["lon"]), False),
             "Time Zone": chart["utc_offset_str"],
@@ -892,15 +903,15 @@ if kundli:
         _pd_pdfs = _pd_cache[1]
         dl1, dl2, dl3 = st.columns(3)
         dl1.download_button(
-            tr_text("pdf_one", LANG), data=_pd_pdfs["summary"], file_name=file_name(kundli["display_name"], "Summary", "pdf"),
+            tr_text("pdf_one", LANG), data=_pd_pdfs["summary"], file_name=file_name(kundli["display_name"], inputs["birth_date"], "Summary", "pdf"),
             mime="application/pdf", key="dl_pdf_one", use_container_width=True,
         )
         dl2.download_button(
-            tr_text("pdf_full", LANG), data=_pd_pdfs["full"], file_name=file_name(kundli["display_name"], "Full", "pdf"),
+            tr_text("pdf_full", LANG), data=_pd_pdfs["full"], file_name=file_name(kundli["display_name"], inputs["birth_date"], "Full", "pdf"),
             mime="application/pdf", key="dl_pdf_full", use_container_width=True,
         )
         dl3.download_button(
-            tr_text("pdf_all", LANG), data=_pd_pdfs["complete"], file_name=file_name(kundli["display_name"], "Complete", "pdf"),
+            tr_text("pdf_all", LANG), data=_pd_pdfs["complete"], file_name=file_name(kundli["display_name"], inputs["birth_date"], "Complete", "pdf"),
             mime="application/pdf", key="dl_pdf_all", use_container_width=True,
         )
         st.caption(T("pdf_reopen"))

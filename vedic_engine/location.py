@@ -140,9 +140,16 @@ def timezone_for(lat: float, lon: float):
     return _TF.timezone_at(lng=float(lon), lat=float(lat))
 
 
-def clean_address(address: str) -> str:
-    """Drop postal codes (parts made only of digits) from a map address."""
-    parts = [p.strip() for p in str(address or "").split(",")]
+_POSTAL = re.compile(r"(?:\bpin\s*(?:code)?\W*)?(?<!\d)(?:\d{5,6}|\d{3}[\s-]\d{3})(?!\d)", re.I)
+
+
+def clean_address(address: str, pincode: str = "") -> str:
+    """Drop postal codes from an address: parts made only of digits, codes written next to a name
+    ("Bengaluru 560001"), and the given pincode in any form."""
+    text = str(address or "")
+    if len(str(pincode or "").strip()) >= 4:
+        text = re.sub(re.escape(str(pincode).strip()), " ", text, flags=re.I)
+    parts = (re.sub(r"\s+", " ", _POSTAL.sub(" ", p)).strip(" -–:.()") for p in text.split(","))
     return ", ".join(p for p in parts if p and not re.fullmatch(r"[\d\s-]+", p))
 
 

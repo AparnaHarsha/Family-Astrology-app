@@ -1,7 +1,8 @@
 """Kundli files that can be opened again: names that are easy to find, and PDFs that carry the birth details.
 
-The details inside a PDF are the ones printed on its first page. They sit in a PDF comment, which
-PDF viewers ignore, so the same PDF can be read, shared and opened again in this app.
+A PDF carries the birth details printed on its first page, the calculation settings, and the exact
+latitude and longitude (the page rounds them to the minute; the exact ones keep the chart identical).
+They sit in a PDF comment, which PDF viewers ignore.
 """
 
 from __future__ import annotations
@@ -16,18 +17,20 @@ FILE_APP = "family-vedic-astrology"
 _MARK = b"%FVA-KUNDLI:"
 
 
-def file_name(display_name: str, kind: str, ext: str) -> str:
-    """Kundli_Name_Kind.ext: always starts with "Kundli", keeps names written in Indian scripts."""
-    name = re.sub(r'[\x00-\x1f\\/:*?"<>|\s.,;%#&\'_]+', "_", display_name).strip("_")[:60]
-    return "_".join(p for p in ("Kundli", name, kind) if p) + "." + ext
+def file_name(display_name: str, birth_date: str, kind: str, ext: str) -> str:
+    """Kundli_Name_Date_Kind.ext: always starts with "Kundli", keeps names written in Indian scripts."""
+    name = re.sub(r'[\x00-\x1f\\/:*?"<>|\s.,;%#&\'_]+', "_", display_name).strip("_")[:60].strip("_")
+    return "_".join(p for p in ("Kundli", name, birth_date, kind) if p) + "." + ext
 
 
 def add_to_pdf(pdf: bytes, inputs: dict) -> bytes:
-    """The same PDF, with the birth details added so the app can open it. The PIN code is left out."""
+    """The same PDF, with the birth details added so the app can open it.
+
+    The place is stored as printed, without the postal code and without the text typed for the map
+    lookup. The coordinates are marked as fixed, so a later edit never looks up a shortened place."""
     keep = {k: v for k, v in inputs.items() if k != "pincode"}
-    for k in ("address", "city_query"):
-        if keep.get(k):
-            keep[k] = clean_address(keep[k])
+    place = clean_address(inputs.get("address") or inputs.get("city_query") or "", inputs.get("pincode") or "")
+    keep.update(address=place, city_query=place, coords_source="manual")
     data = json.dumps({"app": FILE_APP, "inputs": keep}, ensure_ascii=False).encode("utf-8")
     # Repeat the PDF's own ending, because viewers look for it in the last bytes of the file
     ending = pdf[pdf.rindex(b"startxref"):]

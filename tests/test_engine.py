@@ -708,10 +708,11 @@ def test_remedies(chart):
 def test_kundli_file_names_are_easy_to_find():
     from vedic_engine.kundli_file import file_name
 
-    assert file_name("Asha Rao", "Full", "pdf") == "Kundli_Asha_Rao_Full.pdf"
-    assert file_name("ಕೃಷ್ಣ", "Summary", "pdf") == "Kundli_ಕೃಷ್ಣ_Summary.pdf"
-    assert file_name("../a:b", "Saved", "json") == "Kundli_a_b_Saved.json"
-    assert file_name("", "Full", "pdf") == "Kundli_Full.pdf"
+    assert file_name("Asha Rao", "1980-01-18", "Full", "pdf") == "Kundli_Asha_Rao_1980-01-18_Full.pdf"
+    assert file_name("ಕೃಷ್ಣ", "1980-01-18", "Summary", "pdf") == "Kundli_ಕೃಷ್ಣ_1980-01-18_Summary.pdf"
+    assert file_name("../a:b", "1980-01-18", "Saved", "json") == "Kundli_a_b_1980-01-18_Saved.json"
+    assert file_name("", "1980-01-18", "Full", "pdf") == "Kundli_1980-01-18_Full.pdf"
+    assert "__" not in file_name("a" * 59 + " bcd", "1980-01-18", "Full", "pdf")
 
 
 def test_pdf_can_be_opened_again():
@@ -734,6 +735,13 @@ def test_pdf_can_be_opened_again():
     saved = read_kundli_file(out)["inputs"]
     assert saved["name"] == "ಕೃಷ್ಣ" and saved["lat"] == 13.1
     assert "560001" not in json.dumps(saved)
+    # The place is the printed one, and its coordinates stay fixed when the details are edited later
+    assert saved["city_query"] == saved["address"] == "Bengaluru, Karnataka, India" and saved["coords_source"] == "manual"
+    for typed in ("Bengaluru 560001", "Bengaluru - 560 001", "560001, Bengaluru", "Bengaluru560001", "Bengaluru, PIN: 560001"):
+        again = read_kundli_file(add_to_pdf(plain, {**inputs, "address": typed, "city_query": typed, "pincode": ""}))["inputs"]
+        assert again["address"] == again["city_query"] == "Bengaluru", typed
+    uk = read_kundli_file(add_to_pdf(plain, {**inputs, "address": "London sw1a 1aa, UK", "pincode": "SW1A 1AA"}))["inputs"]
+    assert uk["address"] == "London, UK"
     assert read_kundli_file(json.dumps({"app": FILE_APP, "inputs": inputs}).encode())["inputs"] == inputs
     for bad in (plain, b"", b"hello", b"[]", b'{"app": "other", "inputs": {}}', b"%PDF-1.4 %FVA-KUNDLI:"):
         assert read_kundli_file(bad) is None
