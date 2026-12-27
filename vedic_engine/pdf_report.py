@@ -298,6 +298,7 @@ def complete_sections(chart: dict, lat: float, lon: float, birth_date: datetime.
 
     from . import ashtakavarga as av_mod, ghatak, jaimini, kakshya_pinda, kp, shadbala
     from .friendship import friendship_tables
+    from .shashtiamsha import devate_table
 
     grahas = chart["grahas"]
     lagna_rasi = chart["lagna"]["rasi"]
@@ -305,6 +306,7 @@ def complete_sections(chart: dict, lat: float, lon: float, birth_date: datetime.
         ("Bhava Madhya and Chalit table (Sripati)", chart["bhava_table"]),
         ("Bhava Madhya aspects", chart["bhava_aspects"]),
         ("Divisional charts (Vargas) - positions", chart["varga_table"]),
+        ("Shashtiamsha (D-60) deities", devate_table(chart, lang)),
     ]
     av = av_mod.compute_ashtakavarga(grahas, lagna_rasi)
     sections += [

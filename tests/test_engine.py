@@ -849,3 +849,26 @@ def test_all_32_lagnas(chart):
     # No sunrise: the six that need it are left out
     polar = natal_lagnas({**chart, "special_lagnas": {**chart["special_lagnas"], "sunrise": None}})
     assert set(got) - set(polar) == {"bhava", "hora", "ghati", "vighati", "pranapada", "varnada"}
+
+
+def test_shashtiamsha_devate(chart):
+    from vedic_engine.shashtiamsha import ORDER, devate_name, devate_number, devate_table, nature, reference_table
+    from vedic_engine.vargas import varga_rasi
+
+    assert len(ORDER) == 60
+    assert [sum(nature(n) == k for n in range(1, 61)) for k in ("Benefic", "Malefic", "Mixed")] == [32, 27, 1]
+    # 11 deg 10 min: Vishnu in Simha (odd), Amrita in Kanya (even)
+    simha, kanya = 120 + 11 + 1 / 6, 150 + 11 + 1 / 6
+    assert devate_name(devate_number(simha)) == "Vishnu" and varga_rasi(simha, 60) == "Mithuna"
+    assert devate_name(devate_number(kanya)) == "Amrita"
+    # Published example: Kanya 28 deg 42 min is Deva and goes to Mithuna
+    assert devate_name(devate_number(178.7)) == "Deva" and varga_rasi(178.7, 60) == "Mithuna"
+    assert devate_number(0) == 1 and devate_number(29.99) == 60 and devate_number(30) == 60 and devate_number(59.99) == 1
+    ref = reference_table("kn")
+    assert ref.loc[22, "Odd signs"] == "11°00' - 11°30'" and ref.loc[22, "Even signs"] == "18°30' - 19°00'"
+    table = devate_table(chart, "kn")
+    assert len(table) == 10
+    d60 = chart["varga_charts"]["D-60"]
+    assert table.loc[0, "D-60 Sign"] == d60["lagna_rasi"]
+    placed = {label: rasi for rasi, items in d60["placements"].items() for label, _ in items}
+    assert all(placed[r["Planet"]] == r["D-60 Sign"] for _, r in table.iloc[1:].iterrows())

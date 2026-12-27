@@ -110,6 +110,7 @@ from vedic_engine.prediction import (
 from vedic_engine.shani import KINDS as SHANI_KINDS, next_up as shani_next_up, period_rows as shani_rows
 from vedic_engine.remedies import find_doshas, ishta_card, remedies_html, remedy_rows
 from vedic_engine.shani import running_now as shani_running_now, shani_periods
+from vedic_engine.shashtiamsha import devate_table, reference_table
 from vedic_engine.transit import calculate_transits
 from vedic_engine.vargas import SHODASHAVARGA, VARGA_SIGNIFICATION, varga_sign_index
 from vedic_engine.yogas import CHECKED_YOGAS
@@ -943,11 +944,12 @@ if kundli:
         ]
     )
     with sec_charts:
-        tab_charts, tab_lagnas, tab_vargas, tab_bhava, tab_planets = st.tabs(
+        tab_charts, tab_lagnas, tab_vargas, tab_d60, tab_bhava, tab_planets = st.tabs(
             [
                 "🪷 " + T("tab_charts"),
                 "🌅 " + T("tab_lagnas"),
                 "🔢 " + T("tab_vargas"),
+                "🕉️ " + T("d60_tab"),
                 "🏠 " + T("tab_bhava"),
                 "🪐 " + T("tab_planets"),
             ]
@@ -1311,6 +1313,15 @@ if kundli:
             )
         )
         show_html(html_table(chart["varga_house_table"], "rose"))
+
+    with tab_d60:
+        show_html(section_header_html("Shashtiamsha (D-60) deities", "gold"))
+        show_html(html_table(devate_table(chart, LANG), "gold"))
+        st.caption(T("d60_note"))
+        d60 = chart["varga_charts"]["D-60"]
+        render_chart(d60["lagna_rasi"], d60["placements"], "Shashtiamsha (D-60)", theme="gold", division=60)
+        with st.expander(L("All 60 Shashtiamsha deities")):
+            show_html(html_table(reference_table(LANG), "cream"))
 
     with tab_yogas:
         show_html(section_header_html("👑 Rajyogas", "gold", "From the Rashi (D-1) chart"))
