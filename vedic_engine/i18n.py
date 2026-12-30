@@ -222,6 +222,13 @@ _TEXT = {
     "dst_auto": ("Auto (from the birth place)", "ಸ್ವಯಂ (ಜನ್ಮ ಸ್ಥಳದಿಂದ)", "ఆటో (జన్మ స్థలం నుండి)", "தானியங்கி (பிறந்த இடத்திலிருந்து)", "स्वतः (जन्म स्थान से)"),
     "dst_yes": ("Yes, DST was on (+1 hour)", "ಹೌದು, DST ಇತ್ತು (+1 ಗಂಟೆ)", "అవును, DST ఉంది (+1 గంట)", "ஆம், DST இருந்தது (+1 மணி)", "हाँ, DST था (+1 घंटा)"),
     "dst_no": ("No, standard time", "ಇಲ್ಲ, ಪ್ರಮಾಣಿತ ಸಮಯ", "లేదు, ప్రామాణిక సమయం", "இல்லை, நிலையான நேரம்", "नहीं, मानक समय"),
+    "tz_mismatch": (
+        "⚠️ The UTC offset typed by hand gives {used}, but the birth place used {usual} on that date. The chart may be wrong. Untick 'Override UTC Offset manually', set Daylight saving to Auto, and generate again.",
+        "⚠️ ಕೈಯಾರೆ ನೀಡಿದ UTC ವ್ಯತ್ಯಾಸದಿಂದ {used} ಆಗುತ್ತದೆ, ಆದರೆ ಆ ದಿನಾಂಕದಂದು ಜನ್ಮ ಸ್ಥಳದಲ್ಲಿ {usual} ಇತ್ತು. ಜಾತಕ ತಪ್ಪಾಗಿರಬಹುದು. 'UTC ಸಮಯ ವ್ಯತ್ಯಾಸವನ್ನು ಕೈಯಾರೆ ನೀಡಿ' ಗುರುತು ತೆಗೆದು, DST ಅನ್ನು ಸ್ವಯಂ ಮಾಡಿ, ಮತ್ತೆ ರಚಿಸಿ.",
+        "⚠️ మాన్యువల్‌గా ఇచ్చిన UTC తేడాతో {used} అవుతుంది, కానీ ఆ తేదీన జన్మ స్థలంలో {usual} ఉంది. జాతకం తప్పు కావచ్చు. 'UTC తేడాను మాన్యువల్‌గా ఇవ్వండి' టిక్ తీసి, DST ను ఆటో చేసి, మళ్ళీ రూపొందించండి.",
+        "⚠️ கைமுறையாக இட்ட UTC வேறுபாடு {used} ஆகிறது, ஆனால் அந்தத் தேதியில் பிறந்த இடத்தில் {usual} இருந்தது. ஜாதகம் தவறாக இருக்கலாம். 'UTC நேர வேறுபாட்டை கைமுறையாக அமை' குறியை நீக்கி, DST ஐ தானியங்கி ஆக்கி, மீண்டும் உருவாக்கவும்.",
+        "⚠️ हाथ से दर्ज UTC अंतर से {used} बनता है, पर उस तारीख को जन्म स्थान पर {usual} था। कुंडली गलत हो सकती है। 'UTC अंतर स्वयं दर्ज करें' का टिक हटाएँ, DST को स्वतः रखें और फिर से बनाएँ।",
+    ),
     "dst_ambiguous": (
         "⏰ This birth time happened twice that night, because the clocks went back 1 hour. Standard time was used. If daylight saving was still on, choose 'Yes' under Daylight saving in Family Astrology Settings.",
         "⏰ ಆ ರಾತ್ರಿ ಗಡಿಯಾರ 1 ಗಂಟೆ ಹಿಂದೆ ಹೋದ ಕಾರಣ ಈ ಜನನ ಸಮಯ ಎರಡು ಬಾರಿ ಬಂದಿತು. ಪ್ರಮಾಣಿತ ಸಮಯ ಬಳಸಲಾಗಿದೆ. DST ಇನ್ನೂ ಇದ್ದರೆ, ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ 'ಹೌದು' ಆಯ್ಕೆಮಾಡಿ.",

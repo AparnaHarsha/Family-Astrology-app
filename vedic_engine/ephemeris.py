@@ -125,6 +125,18 @@ def resolve_local_time(naive: datetime.datetime, tz_name: str, utc_offset_hours=
     return local_dt, dst_td.total_seconds() / 3600.0, note
 
 
+def usual_offset_if_different(local_dt: datetime.datetime, tz_name: str) -> str:
+    """The birthplace's own offset on that date ("UTC-06:00") if local_dt uses another one, else ""."""
+    if not tz_name or tz_name == "UTC":
+        return ""
+    usual = resolve_local_time(local_dt.replace(tzinfo=None), tz_name)[0].utcoffset()
+    if abs((local_dt.utcoffset() - usual).total_seconds()) < 15 * 60:
+        return ""
+    minutes = int(round(usual.total_seconds() / 60))
+    hours, mins = divmod(abs(minutes), 60)
+    return f"UTC{'-' if minutes < 0 else '+'}{hours:02d}:{mins:02d}"
+
+
 @with_swe_lock
 def calculate_vedic_chart(
     birth_date: datetime.date,

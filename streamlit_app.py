@@ -32,7 +32,7 @@ from vedic_engine.i18n import rasi_label
 from vedic_engine.i18n import t as tr_text
 from vedic_engine.i18n_render import L, month_label, set_lang, t_fmt
 from vedic_engine.constants import AYANAMSA_OPTIONS, NODE_MODE_OPTIONS, RASIS
-from vedic_engine.ephemeris import calculate_vedic_chart, format_dms
+from vedic_engine.ephemeris import calculate_vedic_chart, format_dms, usual_offset_if_different
 from vedic_engine.location import (
     clean_address,
     format_coordinate,
@@ -47,6 +47,7 @@ from vedic_engine.south_indian_chart import (
     build_south_indian_html,
     build_status_legend_html,
 )
+from vedic_engine.drekkana import cards_html as drekkana_html
 from vedic_engine.dasha import (
     YEAR_DAYS,
     compute_vimshottari_periods,
@@ -219,6 +220,10 @@ def build_kundli(inp: dict) -> dict:
         node_mode=NODE_MODE_OPTIONS[inp["node_mode"]],
         utc_offset_hours=float(inp["utc_offset_hours"]) if use_manual_tz else None,
         dst=inp.get("dst", "auto"),
+    )
+    chart["tz_usual"] = (
+        usual_offset_if_different(chart["local_dt"], inp.get("tz_name") or timezone_for(lat_val, lon_val))
+        if use_manual_tz else ""
     )
     tz_display = (
         f"Manual ({chart['utc_offset_str']})"
@@ -857,6 +862,8 @@ if kundli:
     st.caption(kundli["caption"])
     if kundli["chart"].get("dst_note"):
         st.warning(T(f"dst_{kundli['chart']['dst_note']}"))
+    if kundli["chart"].get("tz_usual"):
+        st.error(t_fmt("tz_mismatch", LANG, used=kundli["chart"]["utc_offset_str"], usual=kundli["chart"]["tz_usual"]))
     if kundli["chart"].get("dst_hours") and st.session_state.get("f_dst", "auto") == "auto":
         st.info(
             f"{kundli['chart']['utc_offset_str']}: the time-zone history adds {kundli['chart']['dst_hours']:g} hour "
@@ -1043,6 +1050,7 @@ if kundli:
             render_chart(lagna["rasi"], chart["chalit_placements"], T("c_chalit"), theme="mint", chalit=True)
         with c4:
             render_chart(lagna["d3_rasi"], chart["d3_placements"], T("c_d3"), theme="sky", division=3)
+        show_html(drekkana_html(NATAL["lons"], LANG))
 
         c5, c6 = st.columns(2)
         with c5:

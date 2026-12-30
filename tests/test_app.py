@@ -41,6 +41,8 @@ def test_app_generates_and_renders_all_tabs():
     # Degrees of the Lagna and all grahas: one horizontal strip
     strip = next(m.value for m in at.markdown if "fva-degree-strip" in m.value)
     assert strip.count("<div title=") == 13 and "auto-fit" in strip and "Karka" in strip
+    # Adi / Madhya / Antya columns under the D-3 chart
+    assert any("fva-drekkana" in m.value and "Narada" in m.value for m in at.markdown)
     # Hora (D-2) chart on the Charts tab: every graha sits in the Sun's or the Moon's Hora, once
     assert any("Hora (D-2)" in m.value and "<table" in m.value for m in at.markdown)
     hora = [m.value for m in at.markdown if m.value.startswith(("**☀️ Sun's Hora", "**🌙 Moon's Hora"))]
@@ -155,3 +157,16 @@ def test_app_generates_and_renders_all_tabs():
     assert not at.exception, at.exception
     assert at.session_state["kundli"]["inputs"]["birth_date"] == "1990-05-05"
     assert "store_key" not in at.session_state  # the new person's details are not kept unless asked
+
+
+def test_drekkana_columns_in_all_five_languages():
+    from vedic_engine.drekkana import text
+    from vedic_engine.i18n import LANGUAGES
+
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=120).run()
+    at = _generate(at)
+    for name, lang in LANGUAGES.items():
+        at = at.selectbox(key="ui_language").set_value(name).run()
+        assert not at.exception, at.exception
+        page = next(m.value for m in at.markdown if "fva-drekkana" in m.value)
+        assert text("heading", lang) in page and text("note", lang) in page
