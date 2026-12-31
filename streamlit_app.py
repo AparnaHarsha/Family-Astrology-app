@@ -77,6 +77,7 @@ from vedic_engine.jaimini import compute_karakamsha, karaka_table
 from vedic_engine.kakshya_pinda import kakshya_grid, kakshya_table, pinda_table, reduced_table, shodhya_pinda
 from vedic_engine.friendship import friendship_tables
 from vedic_engine.jyotirlinga import cards_html as jyotirlinga_html
+from vedic_engine.kalsarpa import detail_items as sarpa_items, kala_sarpa, summary_text as sarpa_summary
 from vedic_engine.kp import kp_table
 from vedic_engine.lagnas import GROUPS, cards_html as lagna_cards_html, group_html, lagna_at, lagna_card, natal_lagnas
 from vedic_engine.kundli_file import FILE_APP, add_to_pdf, file_name, read_kundli_file
@@ -901,6 +902,7 @@ if kundli:
             "Sun Sign (sidereal)": sun["rasi"],
             "Janma Nakshatra": f"{moon['nakshatra']} Pada {moon['pada']}",
             "Mangal Dosha": mangal_summary(_pd_mangal, _pd_lang),
+            "Kala Sarpa Dosha": sarpa_summary(kala_sarpa(chart), _pd_lang),
         }
         _pd_args = (
             kundli["display_name"], _pd_details, chart, mangal_summary(_pd_mangal, _pd_lang),
@@ -1016,6 +1018,7 @@ if kundli:
                     f"{L(_o_md['lord'])} — {fmt_date(_o_md['start'])} → {fmt_date(_o_md['end'])}"
                 )
             _ov_items["Mangal Dosha"] = mangal_summary(_o_mangal, LANG)
+            _ov_items["Kala Sarpa Dosha"] = sarpa_summary(kala_sarpa(chart), LANG)
             _ov_items["Sri Lagna"] = rasi_label(_o_sri, RASIS, LANG)
             _ov_items["Indu Lagna"] = rasi_label(_o_indu["rasi"], RASIS, LANG)
             if chart["special_lagnas"]["hora"]:
@@ -1207,6 +1210,7 @@ if kundli:
                 "Janma Nakshatra": f"{moon['nakshatra']} Pada {moon['pada']}",
                 "Balance Dasha at Birth": f"{L(_b_bal['lord'])} Mahadasha — {L(span_text(_b_bal_years))}",
                 "Mangal Dosha": mangal_summary(mangal, LANG),
+                "Kala Sarpa Dosha": sarpa_summary(kala_sarpa(chart), LANG),
             }
             show_html(key_value_table(birth_items, "cream"))
         with b2:
@@ -1214,6 +1218,8 @@ if kundli:
             show_html(key_value_table(chart["panchang"], "peach"))
             show_html(section_header_html("🔴 " + T("md_title"), "rose", T("md_note")))
             show_html(key_value_table(mangal_items(mangal, LANG), "rose"))
+            show_html(section_header_html("🐍 " + T("ks_title"), "teal", T("ks_note")))
+            show_html(key_value_table(sarpa_items(kala_sarpa(chart), LANG), "teal"))
 
     with tab_planets:
         show_html(section_header_html("🪐 Planets — Sign, Degree, Nakshatra, Pada", "sky"))

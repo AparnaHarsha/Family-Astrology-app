@@ -580,7 +580,7 @@ def _kannada_pdf_inputs(chart):
     md = mangal_dosha(chart)
     periods = compute_vimshottari_periods(chart["grahas"]["Chandra (Moon)"]["lon"], chart["local_dt"])
     details = {"Name": Raw("Test Moon"), "Place": Raw("Bangalore"), "Lagna": f"{chart['lagna']['rasi']} 05°10'00\"",
-               "Mangal Dosha": summary_text(md, "kn")}
+               "Mangal Dosha": summary_text(md, "kn"), "Kala Sarpa Dosha": "ಇಲ್ಲ"}
     args = ("Test Moon", details, chart, summary_text(md, "kn"), detail_items(md, "kn"), periods)
     extras = complete_sections(chart, LAT, LON, datetime.date(1980, 1, 18), swe.SIDM_LAHIRI, swe.MEAN_NODE,
                                datetime.date(2026, 12, 21), lang="kn")
@@ -722,7 +722,7 @@ def test_pdf_summary_with_jyotirlinga_fits_one_page(chart, monkeypatch, lang):
         "Rashi (Moon Sign)", "Sun Sign (sidereal)", "Janma Nakshatra")}
     details = {"Name": pdf_report.Raw("A Fairly Long Test Person Name"), **details,
                "Place": pdf_report.Raw("Bagepalli, Bagepalli taluk, Chikkaballapura, Karnataka, India"),
-               "Mangal Dosha": summary_text(md, lang)}
+               "Mangal Dosha": summary_text(md, lang), "Kala Sarpa Dosha": "-"}
     pdf_report.build_pdf("summary", "Test", details, chart, summary_text(md, lang), detail_items(md, lang), periods,
                          lang=lang)
     assert ends[0] <= 286, ends  # the footer starts at 287 mm
